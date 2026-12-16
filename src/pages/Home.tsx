@@ -140,11 +140,18 @@ export function Home() {
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
   const index = days.indexOf(day)
   const jumped = useRef(false)
+  /** Where the app itself is sliding the cards to. null = the person is moving them. */
+  const heading = useRef<number | null>(null)
+  const byHand = () => { heading.current = null }
   useEffect(() => {
     const el = rail.current, card = el?.children[index] as HTMLElement | undefined
     if (!el || !card) return
-    const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2
-    if (Math.abs(el.scrollLeft - left) > 4) el.scrollTo({ left, behavior: jumped.current ? 'smooth' : 'instant' })
+    const left = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2))
+    heading.current = null
+    if (Math.abs(el.scrollLeft - left) > 4) {
+      heading.current = left
+      el.scrollTo({ left, behavior: jumped.current ? 'smooth' : 'instant' })
+    }
     jumped.current = true
   }, [index, week])
   const onScroll = () => {
@@ -152,6 +159,12 @@ export function Home() {
     settle.current = setTimeout(() => {
       const el = rail.current
       if (!el) return
+      // A slide that stutters on a busy phone is not a swipe: finish it, and keep the day that was tapped.
+      if (heading.current != null) {
+        if (Math.abs(el.scrollLeft - heading.current) > 4) el.scrollTo({ left: heading.current, behavior: 'instant' })
+        else heading.current = null
+        return
+      }
       const mid = el.scrollLeft + el.clientWidth / 2
       const near = [...el.children].map((c, i) => [Math.abs((c as HTMLElement).offsetLeft + (c as HTMLElement).offsetWidth / 2 - mid), i]).sort((a, b) => a[0] - b[0])[0]
       if (near && days[near[1]] !== day) setDay(days[near[1]])
@@ -279,7 +292,7 @@ export function Home() {
       )}
       {HOLIDAY_WEEKS.includes(week) && <p className="mb-3 text-dim">Holiday week. Two lifts and one run are a full week, on any days you like. The rest is extra.</p>}
 
-      <div ref={rail} onScroll={onScroll} className="no-bar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[6%]" aria-label="This week’s workouts">
+      <div ref={rail} onScroll={onScroll} onPointerDown={byHand} onTouchStart={byHand} onWheel={byHand} onKeyDown={byHand} className="no-bar relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[6%]" aria-label="This week’s workouts">
         {days.map(d => <div key={d} className="w-full shrink-0 snap-center">{Math.abs(days.indexOf(d) - index) <= 2 ? <DayCard id={d} /> : <div className="h-[25rem] rounded-3xl bg-plate" />}</div>)}
       </div>
 

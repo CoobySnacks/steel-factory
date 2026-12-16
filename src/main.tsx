@@ -12,6 +12,11 @@ const reloadWhenQuiet = () => {
   if (waiting && !document.querySelector('[data-busy], [role=dialog]') && !document.activeElement?.matches('input, textarea, select')) location.reload()
 }
 setInterval(reloadWhenQuiet, 5000)
+// Also noticed when the new version was already on its way while this page was opening: registerSW misses that.
+if ('serviceWorker' in navigator) {
+  let had = !!navigator.serviceWorker.controller // the very first visit is not an update
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { waiting = true; reloadWhenQuiet() } had = true })
+}
 
 // New versions install by themselves, also on phones that never fully close the app.
 registerSW({
