@@ -6,7 +6,7 @@ import { DAYS, SLOTS } from '../data/sessions'
 import { readSettings } from '../db/db'
 import { addDays } from './calendar'
 import { suggestion } from './food'
-import { liftBefore, newEntry, nextOption, pickExercise, planDay, resolveSlot, summarize } from './plan'
+import { newEntry, nextOption, pickExercise, planDay, resolveSlot, summarize } from './plan'
 import { speeds, weeklyMiles } from './runs'
 import { poundsIn, stalledLifts, yearSummary } from './stats'
 import { ctx, did, next, run, session, slotDate, START } from './testkit'
@@ -128,10 +128,6 @@ describe('Practice before the year starts', () => {
   })
   it('never makes day one look like time away', () => {
     expect(next('U1', 1, [did('U1', -3, 150, [6, 6, 6])])).toMatchObject({ weight: 160, move: 'up' })
-  })
-  it('can start with any workout', () => {
-    expect(liftBefore('B', 0, ctx())).toBeNull()
-    expect(liftBefore('B', 1, ctx())).toBe('A')
   })
   it('sums up without an error', () => expect(summarize(practice, ctx([practice]))[0].name).toBe('Barbell bench press'))
 })

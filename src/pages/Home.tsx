@@ -1,18 +1,18 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { ChartLine, Check as Tick, ChevronLeft, ChevronRight, CircleUser, Copy, TriangleAlert } from 'lucide-react'
-import type { DayKind, ISODate, WeekChoice } from '../types'
+import type { ISODate, WeekChoice } from '../types'
 import { exercise, namesOf } from '../data/exercises'
 import { quoteFor } from '../data/quotes'
 import { HOLIDAY_WEEKS } from '../data/program'
-import { addDays, blockOf, DAY_KINDS, dayName, diffDays, kindOf, longDate, shortDate, weekOf, weekStart } from '../engine/calendar'
-import { BIKE_DAY, dateOf, dayPlan, isOptional, planDay, planOf, sessionOn, skippedLift, weekMode } from '../engine/plan'
+import { addDays, blockOf, DAY_KINDS, dayName, diffDays, kindOf, longDate, shortDate, startFor, weekOf, weekStart } from '../engine/calendar'
+import { BIKE_DAY, dayPlan, isOptional, planDay, planOf, sessionOn, weekMode } from '../engine/plan'
 import { findLabel } from '../engine/setup'
 import { fallingLifts } from '../engine/stats'
 import { droppedLifts, readyToStart, weekOffer } from '../engine/weeks'
 import { suggestion } from '../engine/food'
 import { featuredYear } from '../engine/wrapped'
 import { askAboutBike, runOn } from '../engine/runs'
-import { db, logBodyFat, logWaist, logWeight, saveSettings, setKV, skipDay } from '../db/db'
+import { db, logBodyFat, logWaist, logWeight, patchProfile, saveSettings, setKV } from '../db/db'
 import { useStore, type Store } from '../db/store'
 import { Check, Heat, NumberField, shareText, useToast } from '../ui/kit'
 import { DayArt, Mark } from '../ui/art'
@@ -62,7 +62,7 @@ function DayCard({ id }: { id: ISODate }) {
   const { week, kind, session } = dayInfo(id, s)
   const plan = session ? planOf(session) : runOn(kind, week, s.ctx, s.today)?.bike ? BIKE_DAY : dayPlan(kind, week, s.ctx)
   const joined = (s.kv.firstUse as string | undefined) ?? ''
-  const status = session?.finishedAt ? 'Done' : session ? 'Resume' : s.ctx.skipped?.includes(id) ? 'Skipped' : week < Math.min(s.week, 53) && week >= 1 && id >= joined ? (isOptional(kind, week, s.ctx) ? null : 'Skipped') : isOptional(kind, week, s.ctx) ? 'Optional' : null
+  const status = session?.finishedAt ? 'Done' : session ? 'Resume' : week < Math.min(s.week, 53) && week >= 1 && id >= joined ? (isOptional(kind, week, s.ctx) ? null : 'Skipped') : isOptional(kind, week, s.ctx) ? 'Optional' : null
   const count = (session?.entries.length ?? plan.slots.length) + (kind === 'tue' || kind === 'thu' || kind === 'sat' ? 1 : 0)
   if (kind === 'sun') return <RestCard id={id} />
   const find = session?.finishedAt || s.profile.discovery?.unknown.length === undefined ? null : findLabel(planDay(kind, week, id, s.ctx, true), week)
@@ -129,7 +129,7 @@ export function Home() {
   const day = weekOf(picked, start) >= firstWeek && weekOf(picked, start) <= 52 ? picked : home
   const setDay = (d: ISODate) => look(d === home ? null : { day: d, on: s.today })
   const week = Math.min(52, weekOf(day, start))
-  const practice = week < 1
+  const practice = week < 1, tomorrow = addDays(s.today, 1) === start
   const days = DAY_KINDS.map((_, i) => addDays(weekStart(week, start), i))
   const block = blockOf(week)
   const [toast, toastNode] = useToast()
@@ -171,8 +171,6 @@ export function Home() {
     }, 120)
   }
 
-  const missed: DayKind | null = day === s.today ? skippedLift(s.week, s.today, s.ctx) : null
-  const missedOn = missed && dateOf(s.week, missed, start), missedName = missed && dayPlan(missed, s.week, s.ctx).name
   const dropped = droppedLifts(s.ctx, s.today)
   const fell = fallingLifts(s.sessions, start, s.week)
   const underfed = dropped.length > 0 || fell.length >= 2
@@ -209,7 +207,9 @@ export function Home() {
         </button>
       )}
       {s.week > 52 && <YearDone />}
-      {s.week < 1 && <p className="card mb-4">Your year starts {longDate(start)}, in <strong>{diffDays(start, s.today)} {diffDays(start, s.today) === 1 ? 'day' : 'days'}</strong>. Until then every workout is practice: it {s.profile.discovery ? 'helps you find the weights you don’t know' : 'teaches the app your weights'} but does not count toward the 52 weeks.</p>}
+      {tomorrow ? <p className="card mb-4">Today is a rest day. Your year starts <strong>tomorrow</strong> with {dayPlan('A', 1, s.ctx).name}.</p>
+        : s.week < 1 && <div className="card mb-4"><p>Your year starts {longDate(start)}, in <strong>{diffDays(start, s.today)} {diffDays(start, s.today) === 1 ? 'day' : 'days'}</strong>. Until then every workout is practice: it {s.profile.discovery ? 'helps you find the weights you don’t know' : 'teaches the app your weights'} but does not count toward the 52 weeks.</p>
+          <button className="btn btn-hot mt-3 w-full" onClick={() => void patchProfile({ startDate: startFor(s.today) })}>Start now</button></div>}
 
       {readyToStart(s.ctx, s.today) && (
         <button className="mb-4 w-full rounded-3xl bg-gradient-to-br from-[#ffc766] to-[#f26a0c] p-5 text-left text-onhot" onClick={() => go('baseline')}>
@@ -246,7 +246,7 @@ export function Home() {
       )}
 
       <div className="mb-3">
-        {practice ? <div className="font-medium">Practice week <span className="text-dim">· week 1 sets and reps</span></div> : <>
+        {practice ? <div className="font-medium">{tomorrow ? 'Week 1 starts tomorrow' : <>Practice week <span className="text-dim">· week 1 sets and reps</span></>}</div> : <>
           <div className="mb-2 font-medium">{block.name} <span className="text-dim">· Week {week - block.from + 1} of {block.to - block.from + 1} · {phaseName(week, weekMode(week, s.ctx))}</span></div>
           <Heat value={(week - block.from + 1) / (block.to - block.from + 1)} label={`${block.name} progress`} />
         </>}
@@ -281,15 +281,6 @@ export function Home() {
         {practice && <button className="chip" onClick={() => setDay(start)}>See day one</button>}
       </div>}
 
-      {missed && missedOn && (
-        <div className="card mb-3 border border-hot/50">
-          <p className="mb-2 font-medium">You have not done {missedName}. Do it today?</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button className="btn btn-hot" onClick={() => go(`day/${missedOn}`)}>Open {missedName}</button>
-            <button className="btn" onClick={() => { void skipDay(missedOn); toast(`Skipped. It stays under ${dayName(missedOn)}.`) }}>Skip it</button>
-          </div>
-        </div>
-      )}
       {HOLIDAY_WEEKS.includes(week) && <p className="mb-3 text-dim">Holiday week. Two lifts and one run are a full week, on any days you like. The rest is extra.</p>}
 
       <div ref={rail} onScroll={onScroll} onPointerDown={byHand} onTouchStart={byHand} onWheel={byHand} onKeyDown={byHand} className="no-bar relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[6%]" aria-label="This week’s workouts">

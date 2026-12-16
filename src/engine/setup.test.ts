@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, Settings } from '../types'
 import { SLOTS } from '../data/sessions'
+import { addDays } from './calendar'
 import { levelOf, pickExercise, planDay, resolveSlot, unknownWeight, type Ctx } from './plan'
 import { runOn } from './runs'
 import { draftErrors, findLabel, firstWeek, forgetLift, fromDraft, liftError, NEW_DRAFT, NO_LIFT, numberFor, pullupsAt, setToMax, shownLift, tooBig, trained, typeLift, typePullups, type Draft, type LiftDraft } from './setup'
@@ -145,8 +146,24 @@ describe('Discovery, lift by lift', () => {
     expect(shownLift('bench', after)).toEqual({ max: null, from: 'unknown' })
     expect(plan('U1', after).scheme.find).toBe('ramp')
   })
+  it('shows what comes up first for a sign-up in the middle of a week', () => {
+    const c = person({}, { bench: max(225) })
+    const days = (today: string) => firstWeek(c, today).main.map(x => [x.id, x.date])
+    for (let d = 0; d < 6; d++) {
+      const today = addDays(START, d), list = days(today)
+      expect(list).toHaveLength(days(START).length)
+      expect(list.every(([, date]) => date >= today && date < addDays(today, 7))).toBe(true)
+      expect(list.map(x => x[1])).toEqual(list.map(x => x[1]).sort())
+    }
+    expect(firstWeek(c, addDays(START, 2)).main.find(x => x.id === 'bench-press')).toMatchObject({ day: 'Monday', date: '2027-01-11', item: { target: { weight: plan('U1', c, 2).target.weight } } })
+  })
+  it('still finds every weight when the first days were over before the sign-up', () => {
+    const c = person()
+    expect([1, 2, 3].map(w => plan('U1', c, w).scheme.find)).toEqual(['ramp', 'ramp', 'ramp']) // for as long as it takes
+    expect(readyToStart(c, addDays(START, 14))).toBe(false)
+  })
   it('lists the first week', () => {
-    const w = firstWeek(person({ pullups: 10 }, { bench: max(225), press: max(115) }))
+    const w = firstWeek(person({ pullups: 10 }, { bench: max(225), press: max(115) }), START)
     expect(w.main.find(x => x.id === 'bench-press')!.item.target.weight).toBe(160)
     expect(w.main.find(x => x.id === 'back-squat')).toMatchObject({ day: 'Wednesday', item: { scheme: { find: 'ramp' } } })
     expect(w.known).toBeGreaterThan(0)

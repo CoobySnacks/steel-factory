@@ -37,7 +37,7 @@ export function Runs() {
       </div>
 
       <h2 className="section mb-1 mt-8">{s.week < 1 ? 'Week 1' : `This week, week ${week}`}</h2>
-      {planWeek < week && !(fresh && week < 3) && <p className="mb-1 text-amber">An earlier week had fewer than two runs, so this week follows plan week {planWeek}.</p>}
+      {planWeek < week && !(fresh && week < 3) && <p className="mb-1 text-dim">These follow week {planWeek} of the plan below.</p>}
       <div className="divide">
         {days.map(([k, d, p]) => (
           <button key={k} className="row w-full py-3 text-left" onClick={() => go(`day/${dateOf(week, k, start)}`)}>

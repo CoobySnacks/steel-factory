@@ -1,7 +1,7 @@
-import type { ISODate, Maxes, Profile, Settings } from '../types'
+import type { DayKind, ISODate, Maxes, Profile, Settings } from '../types'
 import { exercise } from '../data/exercises'
 import { SLOTS } from '../data/sessions'
-import { dayName } from './calendar'
+import { addDays, dayName } from './calendar'
 import { doneSets } from './progression'
 import { CAREFUL, dateOf, estimateFor, finding, FOLLOWS, isUnknown, levelOf, numberFor, planDay, PULLUPS, recordsFor, unknownWeight, type Ctx, type PlannedItem } from './plan'
 import { placeholderMaxes } from './weeks'
@@ -76,13 +76,18 @@ export function fromDraft(d: Draft, startDate: ISODate): { profile: Profile; pul
   }
 }
 
-export interface FirstLift { id: string; name: string; item: PlannedItem; day: string }
-/** Week 1's main lifts in order, for the last setup step, and how many other exercises there are of each sort. */
-export function firstWeek(ctx: Ctx): { main: FirstLift[]; known: number; toFind: number } {
+export interface FirstLift { id: string; name: string; item: PlannedItem; day: string; date: ISODate }
+/** When a day of the week comes up first. Days of week 1 that were over before the sign-up come up in week 2. */
+export function firstTime(kind: DayKind, ctx: Ctx, today: ISODate): { week: number; date: ISODate } {
+  const date = dateOf(1, kind, ctx.profile.startDate)
+  return date < today ? { week: 2, date: addDays(date, 7) } : { week: 1, date }
+}
+/** The first seven days' main lifts in order, for the last setup step, and how many other exercises there are of each sort. */
+export function firstWeek(ctx: Ctx, today: ISODate): { main: FirstLift[]; known: number; toFind: number } {
   const all = (['A', 'B', 'C', 'tue', 'thu'] as const).flatMap(k => {
-    const date = dateOf(1, k, ctx.profile.startDate)
-    return planDay(k, 1, date, ctx, true).filter(i => !i.missingGear && exercise(i.exerciseId).load !== 'none').map(item => ({ id: item.exerciseId, name: exercise(item.exerciseId).name, item, day: dayName(date) }))
-  })
+    const { week, date } = firstTime(k, ctx, today)
+    return planDay(k, week, date, ctx, true).filter(i => !i.missingGear && exercise(i.exerciseId).load !== 'none').map(item => ({ id: item.exerciseId, name: exercise(item.exerciseId).name, item, day: dayName(date), date }))
+  }).sort((a, b) => a.date.localeCompare(b.date))
   const others = all.filter(x => !x.item.scheme.main), found = (x: FirstLift) => !x.item.scheme.find
   return { main: all.filter(x => x.item.scheme.main), known: others.filter(found).length, toFind: others.filter(x => !found(x)).length }
 }

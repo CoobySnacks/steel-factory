@@ -1,16 +1,14 @@
 import { useState } from 'react'
 import { exercise } from '../data/exercises'
-import { nextMonday } from '../engine/calendar'
+import { startFor } from '../engine/calendar'
 import { levelOf } from '../engine/plan'
 import { yearSummary } from '../engine/stats'
-import { saveProfile } from '../db/db'
+import { saveProfile, setKV } from '../db/db'
 import { useStore } from '../db/store'
-import { StartPicker } from './StartPicker'
 
 export function YearDone() {
   const s = useStore()
   const y = yearSummary(s.sessions, s.profile.startDate)
-  const [start, setStart] = useState(nextMonday(s.today))
   const [open, setOpen] = useState(false)
   const now = (id: string) => Math.round(levelOf(id, s.ctx).level)
   const stats: [string, string][] = [
@@ -30,11 +28,10 @@ export function YearDone() {
       )}
       {open ? (
         <div className="mt-4">
-          <StartPicker value={start} onChange={setStart} today={s.today} />
-          <p className="my-3 text-dim">The new year starts from your strength levels as they are now: squat {now('back-squat')}, bench {now('bench-press')}, overhead press {now('overhead-press')}. Your log and history stay.</p>
-          <button className="btn btn-hot w-full" onClick={() => void saveProfile({ ...s.profile, discovery: s.profile.discovery && { ...s.profile.discovery, done: s.profile.discovery.done ?? s.today }, newRunner: undefined, bodyWeight: s.ctx.bodyWeight, startDate: start }, { newYear: true })}>Start the new year</button>
+          <p className="my-3 text-dim">The new year starts {startFor(s.today) > s.today ? 'tomorrow' : 'today'}, from your strength levels as they are now: squat {now('back-squat')}, bench {now('bench-press')}, overhead press {now('overhead-press')}. Your log and history stay.</p>
+          <button className="btn btn-hot w-full" onClick={() => { void setKV('firstUse', s.today); void saveProfile({ ...s.profile, discovery: s.profile.discovery && { ...s.profile.discovery, done: s.profile.discovery.done ?? s.today }, newRunner: undefined, bodyWeight: s.ctx.bodyWeight, startDate: startFor(s.today) }, { newYear: true }) }}>Start the new year</button>
         </div>
-      ) : <button className="btn btn-hot mt-4 w-full" onClick={() => setOpen(true)}>Plan a new year</button>}
+      ) : <button className="btn btn-hot mt-4 w-full" onClick={() => setOpen(true)}>Start a new year</button>}
     </section>
   )
 }

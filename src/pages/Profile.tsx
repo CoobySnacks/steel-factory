@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChartLine, ChevronLeft, Settings as Cog } from 'lucide-react'
 import type { Profile } from '../types'
-import { fullDate, shortDate } from '../engine/calendar'
+import { shortDate } from '../engine/calendar'
 import { levelOf, PULLUPS } from '../engine/plan'
 import { draftMax, fatError, forgetLift, LIFTS, liftError, NO_LIFT, isEmpty, pullupsAt, shownLift, tooBig, trained, typeLift, typePullups, weightError, type Change, type LiftDraft, type LiftKey } from '../engine/setup'
 import { logBodyFat, logWeight, patchProfile, saveSettings } from '../db/db'
@@ -12,7 +12,6 @@ import { go } from '../ui/router'
 import { BigNumber } from './BigNumber'
 import { Gear } from './Gear'
 import { LiftInput } from './LiftInput'
-import { StartPicker } from './StartPicker'
 
 /** A number that is checked and saved when you leave the field, so half-typed numbers never count. */
 function Saved({ label, value, error, onSave, placeholder }: { label: string; value: number | null; error: (n: number | null) => string | null; onSave: (n: number | null) => void; placeholder?: string }) {
@@ -31,7 +30,6 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => <s
 
 export function ProfilePage() {
   const s = useStore(), p = s.profile
-  const [start, setStart] = useState(p.startDate)
   const [edit, setEdit] = useState<LiftKey | 'pullups' | null>(null)
   const [say, toast] = useToast()
   const set = (patch: Partial<Profile>) => void patchProfile(patch)
@@ -78,15 +76,6 @@ export function ProfilePage() {
       <Part title="Running">
         <Check on={!p.newRunner} onChange={on => set({ newRunner: on ? undefined : true })}>I can run 1.5 miles without stopping. If not, you get two weeks of easy 20 minutes, then shorter distances.</Check>
         <Labeled label="Fastest mile" hint="Optional. Fast and hard runs never go past it."><TimeField label="Fastest mile" seconds={p.mileSec ?? null} onChange={mileSec => { if (mileSec == null || mileSec >= 240) set({ mileSec }) }} /></Labeled>
-      </Part>
-
-      <Part title="Start date">
-        <p className="mb-3 text-dim">Your year {p.startDate > s.today ? 'starts' : 'started'} Monday, {fullDate(p.startDate)}.</p>
-        <StartPicker value={start} onChange={setStart} today={s.today} />
-        {start !== p.startDate && <>
-          <p className="my-3 text-dim">This moves the whole year: blocks, phases and runs. Logged workouts keep their dates.</p>
-          <button className="btn btn-hot w-full" onClick={() => { set({ startDate: start }); go('train') }}>Move the start date</button>
-        </>}
       </Part>
 
       <Part title="Equipment"><Gear value={s.settings.equipment} onChange={equipment => void saveSettings({ equipment })} /></Part>

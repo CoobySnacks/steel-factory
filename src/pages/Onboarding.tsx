@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { Share } from 'lucide-react'
 import { exercise } from '../data/exercises'
 import { DEFAULT_EQUIPMENT } from '../data/equipment'
-import { fullDate, nextMonday } from '../engine/calendar'
+import { longDate, startFor } from '../engine/calendar'
 import { runOn } from '../engine/runs'
-import { draftErrors, draftMax, firstWeek, fromDraft, LIFTS, NEW_DRAFT, tooBig, type Draft, type LiftKey } from '../engine/setup'
+import { draftErrors, draftMax, firstTime, firstWeek, fromDraft, LIFTS, NEW_DRAFT, tooBig, type Draft, type LiftKey } from '../engine/setup'
 import { DEFAULT_SETTINGS, logBodyFat, logWeight, saveProfile, saveSettings, setKV } from '../db/db'
 import { previewing } from '../db/preview'
 import { useToday } from '../db/store'
@@ -17,7 +17,6 @@ import { BigNumber } from './BigNumber'
 import { Gear } from './Gear'
 import { DontKnow, LiftInput } from './LiftInput'
 import { Restore } from './Restore'
-import { StartPicker } from './StartPicker'
 
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -26,12 +25,11 @@ const Wrong = ({ text }: { text?: string }) => (text ? <p role="alert" className
 
 export function Onboarding() {
   const today = useToday()
-  const [at, setAt] = useState(0) // 0 = cover, then the four steps
+  const [at, setAt] = useState(0) // 0 = cover, then the three steps
   const [d, setD] = useState<Draft>(NEW_DRAFT)
   const [tried, setTried] = useState(false)
   const [sure, setSure] = useState<string[]>([]) // big numbers already confirmed
   const [asking, setAsking] = useState<LiftKey | null>(null)
-  const [start, setStart] = useState(nextMonday(today))
   const [gear, setGear] = useState(DEFAULT_EQUIPMENT)
 
   const set = (patch: Partial<Draft>) => setD(x => ({ ...x, ...patch }))
@@ -48,7 +46,7 @@ export function Onboarding() {
     if (!ask) to(2)
   }
   const finish = async () => {
-    const { profile, pullups } = fromDraft(d, start)
+    const { profile, pullups } = fromDraft(d, startFor(today))
     await saveSettings({ equipment: gear, pullups })
     await setKV('firstUse', today)
     await logWeight(today, d.bodyWeight)
@@ -57,7 +55,7 @@ export function Onboarding() {
     location.hash = '/train'
     await saveProfile(profile)
   }
-  const next = () => (at === 1 ? leaveProfile(sure) : at === 4 ? void finish() : to(at + 1))
+  const next = () => (at === 1 ? leaveProfile(sure) : at === 3 ? void finish() : to(at + 1))
 
   return (
     <main data-busy className="page page-fixed flex min-h-dvh flex-col">
@@ -116,36 +114,31 @@ export function Onboarding() {
         <p className="mb-4 text-dim">Untick what you don’t have. The app picks another exercise wherever something is missing.</p>
         <Gear value={gear} onChange={setGear} />
       </>}
-      {at === 3 && <>
-        <div className="row mb-5 items-baseline"><h1 className="title">Your first Monday</h1><Step at={3} /></div>
-        <StartPicker value={start} onChange={setStart} today={today} />
-        <p className="mt-3 text-dim">The whole year runs from this date. Week 1 is always the first week of the Winter build.{start > today ? ' You can do practice workouts before then, starting today.' : ''}</p>
-      </>}
-      {at === 4 && <FirstWeek draft={d} start={start} gear={gear} today={today} />}
+      {at === 3 && <FirstWeek draft={d} gear={gear} today={today} />}
       <div className="dock"><div className="flex gap-2">
         {at > 0 && <button className="btn !min-h-[58px]" onClick={() => to(at - 1)}>Back</button>}
-        <button className="btn btn-hot btn-main" onClick={next}>{at === 0 ? 'Set up' : at === 4 ? 'Start' : 'Next'}</button>
+        <button className="btn btn-hot btn-main" onClick={next}>{at === 0 ? 'Set up' : at === 3 ? 'Start' : 'Next'}</button>
       </div></div>
       {asking && <BigNumber lift={asking} max={draftMax(d.lifts[asking])!} onFix={() => setAsking(null)} onYes={() => { const ok = [...sure, key(asking)]; setSure(ok); leaveProfile(ok) }} />}
     </main>
   )
 }
 
-const Step = ({ at }: { at: number }) => <span className="shrink-0 text-dim">Step {at} of 4</span>
+const Step = ({ at }: { at: number }) => <span className="shrink-0 text-dim">Step {at} of 3</span>
 
 /** The last step: what is already set, and what the first week is going to find. */
-function FirstWeek({ draft, start, gear, today }: { draft: Draft; start: string; gear: string[]; today: string }) {
+function FirstWeek({ draft, gear, today }: { draft: Draft; gear: string[]; today: string }) {
   const { ctx, week } = useMemo(() => {
-    const { profile, pullups } = fromDraft(draft, start)
+    const { profile, pullups } = fromDraft(draft, startFor(today))
     const ctx = { profile, settings: { ...DEFAULT_SETTINGS, equipment: gear, pullups }, sessions: [], bodyWeight: profile.bodyWeight }
-    return { ctx, week: firstWeek(ctx) }
-  }, [draft, start, gear])
+    return { ctx, week: firstWeek(ctx, today) }
+  }, [draft, gear, today])
   const set = week.main.filter(x => !x.item.scheme.find), find = week.main.filter(x => x.item.scheme.find)
-  const run = runOn('tue', 1, ctx, today)!
+  const run = runOn('tue', firstTime('tue', ctx, today).week, ctx, today)!
   const some = (n: number) => `${n} other ${n === 1 ? 'exercise' : 'exercises'}`
   return <>
-    <div className="row mb-1 items-baseline"><h1 className="title">Your first week</h1><Step at={4} /></div>
-    <p className="mb-4 text-dim">Starts Monday, {fullDate(start)}.</p>
+    <div className="row mb-1 items-baseline"><h1 className="title">Your first week</h1><Step at={3} /></div>
+    <p className="mb-4 text-dim">{ctx.profile.startDate > today ? `Today is a rest day. You start tomorrow, ${longDate(ctx.profile.startDate)}.` : `Starts today, ${longDate(today)}.`}</p>
     {set.length > 0 && <>
       <h2 className="section">Ready</h2>
       <div className="divide mb-4">
@@ -156,11 +149,11 @@ function FirstWeek({ draft, start, gear, today }: { draft: Draft; start: string;
     {(find.length > 0 || week.toFind > 0) && <>
       <h2 className="section">To find</h2>
       <div className="divide mb-4">
-        {find.map(({ id, name, day }) => <div key={id} className="py-2"><span className="font-medium">{name}:</span> you’ll find your weight on {day}</div>)}
+        {find.map(({ id, name, day, date }) => <div key={id} className="py-2"><span className="font-medium">{name}:</span> you’ll find your weight {date === today ? 'today' : `on ${day}`}</div>)}
         {week.toFind > 0 && <p className="py-2 text-dim">And {some(week.toFind)}. You start light, say how it felt, and the app gives you the next weight.</p>}
       </div>
     </>}
     <h2 className="section">Runs</h2>
-    <p className="py-2">{run.minutes ? '20 minutes easy, three times. Walk whenever you need to.' : `Tuesday starts with ${run.label}.`}</p>
+    <p className="py-2">{run.minutes ? '20 minutes easy, three times a week. Walk whenever you need to.' : `Tuesday starts with ${run.label}.`}</p>
   </>
 }

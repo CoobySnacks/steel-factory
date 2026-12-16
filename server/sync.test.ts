@@ -57,6 +57,26 @@ describe('A lost phone', () => {
     expect(await b.kv.get('skip:2027-01-04')).toBeTruthy()
     expect([await unsaved(a), await unsaved(b)]).toEqual([0, 0])
   })
+  it('goes on with the year of the phone that trained most, whichever signed in first', async () => {
+    const finished = async (d: SteelDB) => (await d.sessions.toArray()).map(s => [s.id, s.week, s.programStart])
+    const meet = async (here: number, there: number) => {
+      const w = await world(), phone = w.phone(), account = w.phone()
+      await phone.profile.put(profile({ name: 'Old' }))
+      await phone.sessions.bulkPut(Array.from({ length: here }, (_, i) => bench(i + 1, 160, [8, 8, 8])))
+      await account.profile.put(profile({ startDate: '2027-02-01' }))
+      await account.sessions.bulkPut(Array.from({ length: there }, (_, i) => ({ ...bench(i + 5, 170, [8, 8, 8]), week: i + 1, programStart: '2027-02-01' })))
+      await w.join(account); await w.join(phone); await w.save(account); await w.save(phone)
+      expect(await dump(account)).toBe(await dump(phone))
+      expect([await unsaved(phone), await unsaved(account)]).toEqual([0, 0])
+      expect(await phone.sessions.count()).toBe(here + there)
+      expect((await phone.profile.get(1))!.name).toBe('Sam')
+      const all = await finished(phone)
+      expect(new Set(all.map(x => x[2])).size).toBe(1)
+      return { start: (await phone.profile.get(1))!.startDate, weeks: all.map(x => x[1]) }
+    }
+    expect(await meet(4, 1)).toEqual({ start: '2027-01-04', weeks: [1, 2, 3, 4, 5] })
+    expect(await meet(1, 3)).toEqual({ start: '2027-02-01', weeks: [-3, 1, 2, 3] }) // tried once, long ago
+  })
   it('survives a connection that drops halfway, both ways', async () => {
     const w = await world(), old = w.phone(), fresh = w.phone()
     await old.profile.put(profile())

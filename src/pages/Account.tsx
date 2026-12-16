@@ -60,7 +60,7 @@ export function SignIn({ known, hasLog }: { known?: string; hasLog: boolean }) {
         <button type="button" className="btn" disabled={busy} onClick={() => { waiting.set(null); setSent(false); setError(null); setHeld(null) }}>Change email</button>
       </div>
       {combine && <Confirm title="You already have a log online" yes="Put them together" no="Cancel" onClose={() => setCombine(null)} onYes={() => { const who = combine; setCombine(null); void attempt(() => finishSignIn(who)) }}
-        body="The workouts and weigh-ins on this phone are added to it. Your name, start date and settings come from the online log. If both have a workout on the same day, every finished set from both stays." />}
+        body="The workouts and weigh-ins on this phone are added to it. Your name and settings come from the online log, and your year goes on from where you trained most. If both have a workout on the same day, every finished set from both stays." />}
     </form>
   ) : (
     <form onSubmit={e => { e.preventDefault(); if (!busy) void send() }}>

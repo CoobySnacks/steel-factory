@@ -11,7 +11,8 @@ export const diffDays = (later: ISODate, earlier: ISODate) => Math.round((toMs(l
 /** 0 = Monday … 6 = Sunday */
 export const weekday = (d: ISODate) => (new Date(toMs(d)).getUTCDay() + 6) % 7
 export const mondayOf = (d: ISODate) => addDays(d, -weekday(d))
-export const nextMonday = (d: ISODate) => (weekday(d) === 0 ? d : addDays(mondayOf(d), 7))
+/** The program starts the day someone signs up: week 1 is that week. Sunday is a rest day, so then it is the week that starts tomorrow. */
+export const startFor = (d: ISODate) => (weekday(d) === 6 ? addDays(d, 1) : mondayOf(d))
 
 export const localToday = (now = new Date()): ISODate =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -32,7 +33,6 @@ export const kindOf = (d: ISODate): DayKind => DAY_KINDS[weekday(d)]
 const fmt = (d: ISODate, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...o, timeZone: 'UTC' }).format(toMs(d))
 export const shortDate = (d: ISODate) => fmt(d, { month: 'short', day: 'numeric' })
 export const longDate = (d: ISODate) => fmt(d, { weekday: 'long', month: 'long', day: 'numeric' })
-export const fullDate = (d: ISODate) => fmt(d, { month: 'long', day: 'numeric', year: 'numeric' })
 export const dayName = (d: ISODate) => fmt(d, { weekday: 'long' })
 
 interface Placed { id: ISODate; programStart: ISODate; week: number; real?: true }

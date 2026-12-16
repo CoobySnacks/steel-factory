@@ -4,8 +4,7 @@ import { SLOTS } from '../data/sessions'
 import { MOVED, nowSlot, OLD_DAYS } from '../data/oldLayout'
 import { HOLIDAY_WEEKS } from '../data/program'
 import { exercise } from '../data/exercises'
-import { addDays } from './calendar'
-import { dateOf, dayPlan, extrasFor, isOptional, layoutStart, levelOf, painful, pickExercise, planDay, planOf, recordsFor, skippedLift, summarize } from './plan'
+import { dateOf, dayPlan, extrasFor, isOptional, layoutStart, levelOf, painful, pickExercise, planDay, planOf, recordsFor, summarize } from './plan'
 import { askAboutBike, legsBeforeRun, runDone, runOn, thursdayMode } from './runs'
 import { ctx, did, run, session, slotDate, START } from './testkit'
 
@@ -125,12 +124,6 @@ describe('Switching layouts', () => {
 })
 
 describe('Holiday weeks', () => {
-  it('offers what is not done, on any day, and never asks for a third lift', () => {
-    const at = (d: number, s: Session[] = []) => skippedLift(51, addDays(dateOf(51, 'A', START), d), ctx(s))
-    expect(at(1)).toBe('A')
-    expect(at(3, [session('A', 51)])).toBe('B')
-    expect(at(6, [session('A', 51), session('B', 51)])).toBeNull()
-  })
   it('lists accessories as extras until they are done', () => {
     const s = session('A', 51, { name: 'Holiday 1' })
     const all = extrasFor(s, ctx([s]))

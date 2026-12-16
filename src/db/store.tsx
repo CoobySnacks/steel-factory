@@ -4,15 +4,20 @@ import type { ISODate, Profile } from '../types'
 import { addDays, localToday, weekOf } from '../engine/calendar'
 import type { Ctx } from '../engine/plan'
 import { previewDays } from './preview'
-import { readAll, skippedDays, type AllData } from './db'
+import { readAll, type AllData } from './db'
 
 export interface Store extends Omit<AllData, 'profile'> {
   profile: Profile
   ctx: Ctx
   today: ISODate
+  /** The day this year began for this person: the day they signed up. */
+  begun: ISODate
   /** Program week today. Below 1 = not started, above 52 = year finished. */
   week: number
 }
+/** Week 1 is a whole calendar week, so its Monday can be a few days before the sign-up. */
+const begunOn = (start: ISODate, firstUse: unknown) => (typeof firstUse === 'string' && firstUse > start && weekOf(firstUse, start) === 1 ? firstUse : start)
+
 const StoreContext = createContext<Store | null>(null)
 export const useStore = () => useContext(StoreContext)!
 
@@ -37,8 +42,8 @@ export function StoreProvider({ children, loading, empty }: { children: ReactNod
     if (!data?.profile) return null
     const latest = [...data.weighins].sort((a, b) => a.date.localeCompare(b.date)).pop()
     return {
-      ...data, profile: data.profile, today, week: weekOf(today, data.profile.startDate),
-      ctx: { profile: data.profile, settings: data.settings, sessions: data.sessions, bodyWeight: latest?.weight ?? data.profile.bodyWeight, skipped: skippedDays(data.kv) },
+      ...data, profile: data.profile, today, begun: begunOn(data.profile.startDate, data.kv.firstUse), week: weekOf(today, data.profile.startDate),
+      ctx: { profile: data.profile, settings: data.settings, sessions: data.sessions, bodyWeight: latest?.weight ?? data.profile.bodyWeight },
     }
   }, [data, today])
   if (!data) return <>{loading}</>

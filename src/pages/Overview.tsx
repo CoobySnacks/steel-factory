@@ -5,7 +5,7 @@ import { REST, SLOTS, type Slot } from '../data/sessions'
 import { exercise } from '../data/exercises'
 import { INTERVALS } from '../data/runs'
 import { longDate, weekStart, shortDate } from '../engine/calendar'
-import { BIKE_DAY, dateOf, dayPlan, groupPairs, liftBefore, planDay, planOf, sessionOn, warmsUp, weekMode } from '../engine/plan'
+import { BIKE_DAY, dateOf, dayPlan, groupPairs, planDay, planOf, sessionOn, warmsUp, weekMode } from '../engine/plan'
 import { platesText, warmUps } from '../engine/plates'
 import { legsBeforeRun, mphText, runOn, runScale, scaleRun, speeds, timeText } from '../engine/runs'
 import { startSession } from '../db/db'
@@ -44,9 +44,8 @@ export function Overview({ id }: { id: ISODate }) {
   const items = session
     ? session.entries.filter(e => !e.pain).map(e => ({ slot: SLOTS[e.slotId], exerciseId: e.exerciseId, stack: e.stack, scheme: e.scheme, weight: e.sets[0]?.weight ?? e.target, why: e.why, move: e.move, missingGear: false, avoided: null as string | null }))
     : planDay(kind, week, date, s.ctx, preview).map(i => ({ ...i, stack: i.stack, weight: i.target.weight, why: i.target.why, move: i.target.move }))
-  const first = !preview && liftBefore(kind, week, s.ctx)
   const legs = preview || session || performOn === id ? null : legsBeforeRun(kind, performOn, s.ctx)
-  const upper = dateOf(week, 'A', s.profile.startDate), upperOpen = !sessionOn(upper, s.sessions)?.finishedAt && !s.ctx.skipped?.includes(upper)
+  const upper = dateOf(week, 'A', s.profile.startDate), upperOpen = !sessionOn(upper, s.sessions)?.finishedAt
   const practice = week < 1
   const outside = week > 52 || (practice && !session && week < s.week)
 
@@ -83,13 +82,6 @@ export function Overview({ id }: { id: ISODate }) {
           {upperOpen && <button className="btn w-full" onClick={() => go(`day/${upper}`, { replace: true })}>Open {dayPlan('A', week, s.ctx).name}</button>}
         </div>
       )}
-      {first && !session && !(legs && upperOpen) && (
-        <div className="card mt-4 border border-hot/50">
-          <p className="mb-2">{dayPlan(first, week, s.ctx).name} comes before this one. Lifts go in order through the week.</p>
-          <button className="btn w-full" onClick={() => go(`day/${dateOf(week, first, s.profile.startDate)}`)}>Open {dayPlan(first, week, s.ctx).name}</button>
-        </div>
-      )}
-
       {run && (
         <section className="mt-6">
           <h2 className="section mb-2">{run.bike ? 'Ride first' : 'Run first'}</h2>

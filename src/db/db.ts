@@ -57,11 +57,6 @@ export async function readAll() {
 export type AllData = Awaited<ReturnType<typeof readAll>>
 
 export const setKV = (key: string, value: unknown) => db.kv.put({ key, value })
-
-const SKIP = 'skip:'
-/** Remembers that a workout was skipped on purpose. Nothing is logged, and it can still be done later. */
-export const skipDay = (id: ISODate) => setKV(SKIP + id, true)
-export const skippedDays = (kv: Record<string, unknown>): ISODate[] => Object.keys(kv).filter(k => k.startsWith(SKIP) && kv[k]).map(k => k.slice(SKIP.length))
 export const saveSettings = async (patch: Partial<Settings>) => {
   await db.transaction('rw', db.settings, async () => {
     const now = await db.settings.get(1)

@@ -45,7 +45,7 @@ export function Settings() {
     <main className="page">
       <button className="chip mb-4 !px-2.5" aria-label="Back to progress" onClick={() => go('progress')}><ChevronLeft size={22} /></button>
       <h1 className="title mb-4">Settings</h1>
-      <button className="btn mb-4 w-full" onClick={() => go('profile')}>Profile, lifts, start date and equipment</button>
+      <button className="btn mb-4 w-full" onClick={() => go('profile')}>Profile, lifts and equipment</button>
 
       <section className="card mb-4">
         {online && <div className="mb-5 border-b border-seam pb-5">

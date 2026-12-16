@@ -9,13 +9,13 @@ export function Year() {
   const start = s.profile.startDate
   const started = s.week >= 1 && s.week <= 52
   const here = started ? blockOf(s.week).id : null
-  const dates = KEY_DATES.map(k => ({ ...k, date: addDays(weekStart(k.week, start), k.day) }))
+  const dates = KEY_DATES.map(k => ({ ...k, date: k.week === 1 && k.day === 0 ? s.begun : addDays(weekStart(k.week, start), k.day) }))
   const nextUp = dates.find(k => k.date >= s.today)
   return (
     <main className="page">
       <h1 className="title mb-1">The year</h1>
       <p className="mb-5 text-dim">
-        {shortDate(start)} to {shortDate(addDays(weekStart(52, start), 6))}. {started ? `You are in week ${s.week} of 52.` : s.week < 1 ? 'Not started yet.' : 'Finished.'}
+        {shortDate(s.begun)} to {shortDate(addDays(weekStart(52, start), 6))}. {started ? `You are in week ${s.week} of 52.` : s.week < 1 ? 'Not started yet.' : 'Finished.'}
       </p>
       <ol>
         {BLOCKS.map(b => {

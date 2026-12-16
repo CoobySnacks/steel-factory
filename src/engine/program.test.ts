@@ -6,9 +6,9 @@ import { FOOD } from '../data/food'
 import { runsForWeek } from '../data/runs'
 import { DAYS, SLOTS } from '../data/sessions'
 import { QUOTES, quoteFor } from '../data/quotes'
-import { addDays, blockOf, mondayOf, nextMonday, phaseOf, weekOf, weekStart } from './calendar'
+import { addDays, blockOf, mondayOf, phaseOf, startFor, weekday, weekOf, weekStart } from './calendar'
 import { foodFor, suggestion } from './food'
-import { hasGear, isOptional, liftBefore, pickExercise, planDay, restAfter, newEntry, schemeFor, skippedLift, targetForSlot } from './plan'
+import { hasGear, isOptional, pickExercise, planDay, restAfter, newEntry, schemeFor, targetForSlot } from './plan'
 import { fiveKs, runFor, runWeekFor, speeds } from './runs'
 import { fallingLifts } from './stats'
 import { ctx, did, run, session, START } from './testkit'
@@ -27,10 +27,11 @@ describe('Calendar', () => {
   it('gives every week exactly one block and one phase', () => {
     for (let w = 1; w <= 52; w++) { expect(blockOf(w).from <= w && blockOf(w).to >= w).toBe(true); expect(phaseOf(w).from <= w && phaseOf(w).to >= w).toBe(true) }
   })
-  it('defaults the start to the coming Monday', () => {
-    expect(nextMonday('2026-12-16')).toBe('2026-12-21')
-    expect(nextMonday('2026-12-21')).toBe('2026-12-21')
+  it('starts on the day of the sign-up, and after the rest day on a Sunday', () => {
     expect(mondayOf('2027-01-10')).toBe('2027-01-04')
+    for (let d = 0; d < 6; d++) expect(weekOf(addDays(START, d), startFor(addDays(START, d)))).toBe(1)
+    expect(startFor('2027-01-10')).toBe('2027-01-11')
+    for (let d = 0; d < 7; d++) expect(weekday(startFor(addDays(START, d)))).toBe(0)
   })
 })
 
@@ -89,30 +90,10 @@ describe('Choosing the exercise', () => {
 })
 
 describe('The week', () => {
-  it('offers the earliest skipped lift first', () => {
-    expect(skippedLift(1, '2027-01-06', ctx())).toBe('A')
-    expect(skippedLift(1, '2027-01-07', ctx([session('A', 1)]))).toBe('B')
-    expect(skippedLift(1, '2027-01-04', ctx())).toBeNull()
-  })
-  it('stops asking about a lift that was skipped on purpose', () => {
-    const c = { ...ctx(), skipped: ['2027-01-04'] }
-    expect(skippedLift(1, '2027-01-06', c)).toBeNull()
-    expect(skippedLift(1, '2027-01-07', c)).toBe('B') // another missed lift is asked about once too
-    expect(skippedLift(1, '2027-01-08', { ...c, skipped: ['2027-01-04', '2027-01-06'] })).toBeNull()
-    expect(skippedLift(2, '2027-01-13', c)).toBe('A') // only that week
-    expect(liftBefore('B', 1, c)).toBeNull()
-    expect(liftBefore('C', 1, c)).toBe('B')
-    expect(planDay('A', 2, '2027-01-11', c)).toEqual(planDay('A', 2, '2027-01-11', ctx())) // weights don't change
-  })
-  it('keeps lifts in order', () => {
-    expect(liftBefore('C', 1, ctx([session('A', 1)]))).toBe('B')
-    expect(liftBefore('C', 1, ctx([session('A', 1), session('B', 1)]))).toBeNull()
-  })
-  it('asks for only two lifts and one run in holiday weeks, and never calls the rest missed', () => {
+  it('asks for only two lifts and one run in holiday weeks', () => {
     const c = ctx([session('A', 51), session('B', 51), session('tue', 51)])
     expect(isOptional('C', 51, c)).toBe(true)
     expect(isOptional('sat', 51, c)).toBe(true)
-    expect(skippedLift(51, '2028-01-01', c)).toBeNull()
   })
   it('rests 2:30 on main lifts, 0:45 between a pair and 1:15 otherwise', () => {
     const items = planDay('A', 1, START, ctx()).map(i => newEntry(i.slot.id, i.exerciseId, i.scheme, i.target))

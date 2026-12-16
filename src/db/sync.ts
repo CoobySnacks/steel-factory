@@ -13,7 +13,10 @@ import type { Cloud, Shadow, SteelDB } from './db'
 const SYNCED = ['profile', 'settings', 'sessions', 'weighins', 'waist', 'bodyFat', 'protein', 'adjustments', 'kv'] as const
 /** What this version saves. When it changes, the next sync reads the whole online copy once more. */
 const TABLES = `${SYNCED.join()},skip`
-/** Small notes that follow the person. The rest of kv is about this phone only. */
+/**
+ * Small notes that follow the person. The rest of kv is about this phone only.
+ * skip: is not written any more, but phones and the online copy can still hold some. A record that is online has to stay known here.
+ */
 const follows = (key: string) => key === 'firstUse' || key === 'discoveryHello' || key.startsWith('sunday:') || key.startsWith('skip:')
 const CHUNK_ROWS = 100, CHUNK_CHARS = 60_000
 
@@ -139,6 +142,12 @@ const take = (d: SteelDB, token: string, rows: Row[], patch: Partial<Cloud>, now
   await d.cloud.put({ ...c, ...patch })
 })
 
+/** The account's profile on this phone's earlier start date. Its own workouts follow through "moved". */
+function earlierStart(profile: string, startDate: string): string {
+  const p = JSON.parse(profile) as Profile
+  return JSON.stringify({ ...p, startDate, moved: [...new Set([...(p.moved ?? []), p.startDate])].filter(x => x !== startDate) })
+}
+
 /** The first time after signing in: puts this phone's log and the account's log together, losing neither. */
 async function merge(d: SteelDB, token: string, api: Api, now: () => number) {
   const online = new Map<string, Row>()
@@ -155,7 +164,11 @@ async function merge(d: SteelDB, token: string, api: Api, now: () => number) {
     const mine = await d.profile.get(1), theirs = online.get('profile:1')?.j
     const start = theirs ? (JSON.parse(theirs) as Profile).startDate : null
     const returning = new Map((await d.shadow.toArray()).map(s => [s.k, s]))
-    if (mine && start && mine.startDate !== start && !returning.size) {
+    // The year goes on where most of the training is: never back to week 1 because the account was made later, on another phone.
+    const done = (of: Session[], from: string) => of.filter(s => s.programStart === from && s.finishedAt).length
+    const keepStart = !!mine && !!start && !returning.size && mine.startDate < start && diffDays(start, mine.startDate) < 364
+      && done(await d.sessions.toArray(), mine.startDate) > done([...online].flatMap(([k, r]) => (k.startsWith('sessions:') && r.j !== null ? [JSON.parse(r.j) as Session] : [])), start)
+    if (mine && start && mine.startDate !== start && !returning.size && !keepStart) {
       await d.sessions.toCollection().modify(s => { if (s.programStart === mine.startDate) moveStart(s, start) })
     }
     const local = await snapshot(d)
@@ -164,7 +177,8 @@ async function merge(d: SteelDB, token: string, api: Api, now: () => number) {
       const j = local.get(k) ?? null, r = online.get(k), s = returning.get(k)
       if (!r) { if (j !== null) await d.shadow.put({ k, j, t: at, dirty: 1, b: 0 }); continue }
       const mine: Shadow = s && s.j === j ? s : { k, j, t: at, dirty: 1, b: baseOf(s) }
-      const next: Shadow = j === r.j ? { ...r, dirty: 0 }
+      const next: Shadow = keepStart && k === 'profile:1' ? { k, j: earlierStart(r.j!, (JSON.parse(j!) as Profile).startDate), t: Math.max(at, r.t + 1), dirty: 1, b: r.t }
+        : j === r.j ? { ...r, dirty: 0 }
         // Signed in here before: only what changed on this phone since then counts.
         : s ? (!mine.dirty ? { ...r, dirty: 0 } : mine.b === r.t ? { ...mine, t: Math.max(mine.t, r.t + 1) } : settle(mine, r))
         // First time: the account's version stays, except for what it does not have.
