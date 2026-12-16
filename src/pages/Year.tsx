@@ -43,9 +43,9 @@ export function Year() {
       </ol>
 
       <h2 className="section mb-1 mt-4">Phases</h2>
-      <p className="mb-2 text-dim">What the main lifts (★) do. “In the tank” is how many more reps you could have done.</p>
+      <p className="mb-2 text-dim">What the main lifts (★) do. “Reps left” is how many more you could have done.</p>
       <table className="w-full text-left">
-        <thead><tr className="text-sm text-dim"><th className="py-1 font-medium">Weeks</th><th className="font-medium">Phase</th><th className="font-medium">Sets × reps</th><th className="text-right font-medium">In the tank</th></tr></thead>
+        <thead><tr className="text-sm text-dim"><th className="py-1 font-medium">Weeks</th><th className="font-medium">Phase</th><th className="font-medium">Sets × reps</th><th className="text-right font-medium">Reps left</th></tr></thead>
         <tbody>
           {PHASES.map(p => (
             <tr key={p.from} className={`border-t border-seam ${started && phaseOf(s.week) === p ? 'font-semibold text-amber' : ''}`}>

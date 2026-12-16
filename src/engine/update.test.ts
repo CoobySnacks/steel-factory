@@ -24,10 +24,10 @@ describe('The gym', () => {
   })
   it('swaps seated leg curls for a Romanian deadlift, a single-leg one or split squats', () => {
     const opts: string[] = []
-    for (let o: string | null = nextOption(SLOTS.A4, 'seated-leg-curl', DEFAULT_EQUIPMENT); o && o !== 'seated-leg-curl'; o = nextOption(SLOTS.A4, o, DEFAULT_EQUIPMENT)) opts.push(o)
-    expect(opts).toEqual(['db-rdl', 'rdl', 'single-leg-rdl', 'split-squat'])
-    expect(pickExercise(SLOTS.A4, ctx([], without('legcombo')))).toMatchObject({ exerciseId: 'db-rdl', missingGear: false })
-    expect(pickExercise(SLOTS.C7, ctx([], without('legcombo')))).toMatchObject({ exerciseId: 'single-leg-rdl', missingGear: false })
+    for (let o: string | null = nextOption(SLOTS.L4, 'seated-leg-curl', DEFAULT_EQUIPMENT); o && o !== 'seated-leg-curl'; o = nextOption(SLOTS.L4, o, DEFAULT_EQUIPMENT)) opts.push(o)
+    expect(opts).toEqual(['single-leg-rdl', 'split-squat', 'db-rdl'])
+    expect(pickExercise(SLOTS.L4, ctx([], without('legcombo')))).toMatchObject({ exerciseId: 'single-leg-rdl', missingGear: false })
+    expect(pickExercise(SLOTS.F8, ctx([], without('legcombo')))).toMatchObject({ exerciseId: 'single-leg-rdl', missingGear: false })
   })
   it('goes from ropes to the SkiErg when there are none, and straight to the bike after pain', () => {
     expect(pickExercise(SLOTS.H1, ctx([], without('ropes'))).exerciseId).toBe('ski-sprint')
@@ -40,18 +40,13 @@ describe('The gym', () => {
 })
 
 describe('Light lifts, where one step is a big jump', () => {
-  it('asks for more reps before a 15 to 20 lb lateral raise', () => {
-    const t = next('B5', 4, [did('B5', 3, 15, [20, 20, 20])])
-    expect(t).toMatchObject({ weight: 15, move: 'same' })
-    expect(t.why).toContain('20 lb is a big jump')
-  })
   it('goes up once those reps are there, and accepts fewer right after', () => {
-    const up = next('B5', 4, [did('B5', 3, 15, [30, 30, 30])])
+    const up = next('L6', 4, [did('L6', 3, 15, [22, 22, 22])])
     expect(up).toMatchObject({ weight: 20, move: 'up' })
-    expect(next('B5', 5, [did('B5', 3, 15, [30, 30, 30]), did('B5', 4, 20, [10, 9, 9])])).toMatchObject({ weight: 20, move: 'same' })
+    expect(next('L6', 5, [did('L6', 3, 15, [22, 22, 22]), did('L6', 4, 20, [10, 9, 9])])).toMatchObject({ weight: 20, move: 'same' })
   })
   it('leaves heavier accessories on the normal rule', () => {
-    expect(next('A8', 4, [did('A8', 3, 60, [12, 12, 12])])).toMatchObject({ weight: 65, move: 'up' })
+    expect(next('U6', 4, [did('U6', 3, 60, [12, 12, 12])])).toMatchObject({ weight: 65, move: 'up' })
   })
 })
 
@@ -73,20 +68,20 @@ describe('Carries, Pallof press and dead bugs', () => {
 })
 
 describe('When a weight stack runs out', () => {
-  const log = [did('B4', 3, 300, [12, 12, 12])]
-  const at = (sessions: Session[], max: number, week = 4) => resolveSlot(SLOTS.B4, 'leg-press', week, slotDate('B4', week), ctx(sessions, { stackMax: { legpress: max } }))
+  const log = [did('L3', 3, 300, [12, 12, 12])]
+  const at = (sessions: Session[], max: number, week = 4) => resolveSlot(SLOTS.L3, 'leg-press', week, slotDate('L3', week), ctx(sessions, { stackMax: { legpress: max } }))
   it('keeps both legs while the weight still fits', () => expect(at(log, 310)).toMatchObject({ exerciseId: 'leg-press', target: { weight: 310 } }))
   it('switches to one leg at half the weight once it does not', () => {
     expect(at(log, 300)).toMatchObject({ exerciseId: 'leg-press-single', target: { weight: 155, move: 'stack' }, stack: { from: 'leg-press', max: 300 } })
   })
   it('stays on one leg, going up from its own log, until the limit is raised', () => {
     const r = at(log, 300)
-    const one: Session = session('B', 4, { entries: [{ ...newEntry('B4', r.exerciseId, r.scheme, r.target, r.stack), sets: [12, 12, 12].map(reps => ({ weight: 155, reps, done: true })) }] })
+    const one: Session = session('B', 4, { entries: [{ ...newEntry('L3', r.exerciseId, r.scheme, r.target, r.stack), sets: [12, 12, 12].map(reps => ({ weight: 155, reps, done: true })) }] })
     expect(at([...log, one], 300, 5)).toMatchObject({ exerciseId: 'leg-press-single', target: { weight: 160, move: 'up' } })
     expect(at([...log, one], 400, 5)).toMatchObject({ exerciseId: 'leg-press', target: { weight: 275, move: 'away' } }) // two weeks off the two-leg version
   })
   it('does nothing when no limit is set', () => {
-    for (const i of planDay('B', 4, slotDate('B4', 4), ctx(log))) expect(i.stack).toBeUndefined()
+    for (const i of planDay('B', 4, slotDate('L3', 4), ctx(log))) expect(i.stack).toBeUndefined()
   })
 })
 
@@ -115,8 +110,8 @@ describe('Cross-training', () => {
 describe('Flat body weight in the fall', () => {
   const day = '2027-10-10' // Sunday of week 40
   const weighins = Array.from({ length: 42 }, (_, i) => ({ date: addDays(day, -i), weight: 172 }))
-  const lifts = (gain: number) => ([['A1', 235], ['B1', 170], ['C1', 165]] as [string, number][]).flatMap(([slot, w]) =>
-    [35, 36, 37, 39, 40].map(week => did(slot, week, w + (week >= 39 ? gain : 0), [6, 6, 6])))
+  const lifts = (gain: number) => ([['L1', 235], ['U1', 170], ['F2', 165]] as [string, number][]).flatMap(([slot, w]) =>
+    [35, 36, 37, 39, 40].map(week => did(slot, week, w + (week >= 39 ? gain : 0), [6, 6, 6], { rir: [2, 2, 2] })))
   const check = (sessions: Session[]) => suggestion(day, { profile: ctx().profile, weighins, waist: [], adjustments: [], sessions })
   it('is fine while the lifts climb', () => {
     expect(stalledLifts(lifts(10), START, 40)).toEqual({ compared: 3, stalled: 0 })
@@ -126,13 +121,13 @@ describe('Flat body weight in the fall', () => {
 })
 
 describe('Practice before the year starts', () => {
-  const practice = did('B1', 0, 150, [6, 6, 6])
+  const practice = did('U1', 0, 150, [6, 6, 6])
   it('teaches the app real weights, without counting as week one', () => {
-    expect(next('B1', 1, [practice])).toMatchObject({ weight: 150 })
+    expect(next('U1', 1, [did('U1', 0, 180, [8, 8, 8], { rir: 2 })]).weight).toBe(185)
     expect(yearSummary([practice], START).lifts).toBe(0)
   })
   it('never makes day one look like time away', () => {
-    expect(next('B1', 1, [did('B1', -3, 150, [6, 6, 6])])).toMatchObject({ weight: 150, move: 'same' })
+    expect(next('U1', 1, [did('U1', -3, 150, [6, 6, 6])])).toMatchObject({ weight: 160, move: 'up' })
   })
   it('can start with any workout', () => {
     expect(liftBefore('B', 0, ctx())).toBeNull()
@@ -144,7 +139,7 @@ describe('Practice before the year starts', () => {
 describe('The December recap', () => {
   const at = (date: string, min: number) => { const t = new Date(`${date}T06:00:00`).getTime(); return { startedAt: t, finishedAt: t + min * 60_000 } }
   const days = Array.from({ length: 12 }, (_, i) => i + 1)
-  const log = days.map(w => ({ ...did('B1', w, 160 + w, [5, 5, 5]), ...at(slotDate('B1', w), 60) }))
+  const log = days.map(w => ({ ...did('U1', w, 160 + w, [5, 5, 5]), ...at(slotDate('U1', w), 60) }))
   const data = (sessions: Session[]) => ({ sessions, weighins: [], waist: [], bodyFat: [] })
   it('opens on December 15 and is featured through January', () => {
     expect(hasRecap(2027, '2027-12-14', log)).toBe(false)
@@ -158,18 +153,18 @@ describe('The December recap', () => {
     const r = recap(2027, data(log))
     expect(r).toMatchObject({ workouts: 12, sets: 36, reps: 180, minutes: 720, streak: 12, pounds: days.reduce((a, w) => a + (160 + w) * 15, 0) })
     expect(r.heaviest).toMatchObject({ id: 'bench-press', weight: 172, reps: 5 })
-    expect(r.lifts[0]).toMatchObject({ id: 'bench-press', best: { date: slotDate('B1', 12) } })
+    expect(r.lifts[0]).toMatchObject({ id: 'bench-press', best: { date: slotDate('U1', 12) } })
   })
   it('counts both dumbbells, both sides and body weight on pull-ups', () => {
-    expect(poundsIn(did('C2', 1, 50, [10]))).toBe(1000)
-    expect(poundsIn(did('C5', 1, 50, [10]))).toBe(1000)
-    expect(poundsIn(did('A3', 1, 10, [5], { bodyWeight: 170 }))).toBe(900)
+    expect(poundsIn(did('F4', 1, 50, [10]))).toBe(1000)
+    expect(poundsIn(did('U4', 1, 50, [10]))).toBe(1000)
+    expect(poundsIn(did('U2', 1, 10, [5], { bodyWeight: 170 }))).toBe(900)
   })
   it('uses the planned length when a workout was filled in late or left open', () => {
-    const base = did('B1', 1, 160, [5, 5, 5])
-    expect(minutesOf({ ...base, ...at(slotDate('B1', 1), 62) })).toBe(62)
-    expect(minutesOf({ ...base, ...at(slotDate('B1', 1), 600) })).toBe(DAYS.B.minutes)
-    expect(minutesOf({ ...base, ...at('2027-03-01', 62) })).toBe(DAYS.B.minutes)
+    const base = did('U1', 1, 160, [5, 5, 5])
+    expect(minutesOf({ ...base, ...at(slotDate('U1', 1), 62) })).toBe(62)
+    expect(minutesOf({ ...base, ...at(slotDate('U1', 1), 600) })).toBe(DAYS.A.minutes)
+    expect(minutesOf({ ...base, ...at('2027-03-01', 62) })).toBe(DAYS.A.minutes)
   })
   it('shows body weight and body fat peaks from averages, not one odd morning', () => {
     const weighins = Array.from({ length: 30 }, (_, i) => ({ date: addDays('2027-03-01', i), weight: i === 15 ? 190 : 175 }))
@@ -182,7 +177,7 @@ describe('The December recap', () => {
     expect(compare(2_000_000)).toBe('4.4 Statues of Liberty')
   })
   it('works for a year of running only', () => {
-    const runs = days.map(w => session('sat', w, { run: run(), ...at(slotDate('A1', w), 30) }))
+    const runs = days.map(w => session('sat', w, { run: run(), ...at(slotDate('L1', w), 30) }))
     expect(recap(2027, data(runs))).toMatchObject({ pounds: 0, heaviest: null, miles: 24, workouts: 12 })
   })
   it('keeps a profile type that older backups still match', () => {

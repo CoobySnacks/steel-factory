@@ -1,8 +1,8 @@
 import type { RunPlan } from '../types'
-import { CROSS_TRAINING, INTERVALS, runsForWeek } from '../data/runs'
+import { CROSS_TRAINING, INTERVALS } from '../data/runs'
 import { clampWeek, shortDate, weekStart } from '../engine/calendar'
 import { dateOf } from '../engine/plan'
-import { fiveKs, mphText, paceText, runLog, runWeekFor, speeds, timeText } from '../engine/runs'
+import { fiveKs, mphText, paceText, runLog, runOn, runScale, runWeekFor, speeds, timeText } from '../engine/runs'
 import { useStore } from '../db/store'
 import { go } from '../ui/router'
 
@@ -12,7 +12,10 @@ export function Runs() {
   const sp = speeds(s.sessions, s.profile.mileSec)
   const week = clampWeek(s.week)
   const planWeek = runWeekFor(week, start, s.sessions, s.today)
-  const now = runsForWeek(planWeek)
+  const fresh = !!s.profile.newRunner
+  // today before the start = the plain plan, without repeats
+  const runsOf = (w: number, today = start) => ({ tue: runOn('tue', w, s.ctx, today)!, thu: runOn('thu', w, s.ctx, today)!, sat: runOn('sat', w, s.ctx, today)! })
+  const now = runsOf(week, s.today)
   const log = runLog(s.sessions).reverse()
   const ks = fiveKs(s.sessions)
   const best = ks.length ? ks.reduce((a, b) => (b.seconds < a.seconds ? b : a)) : null
@@ -34,7 +37,7 @@ export function Runs() {
       </div>
 
       <h2 className="section mb-1 mt-8">{s.week < 1 ? 'Week 1' : `This week, week ${week}`}</h2>
-      {planWeek < week && <p className="mb-1 text-amber">An earlier week had fewer than two runs, so this week follows plan week {planWeek}.</p>}
+      {planWeek < week && !(fresh && week < 3) && <p className="mb-1 text-amber">An earlier week had fewer than two runs, so this week follows plan week {planWeek}.</p>}
       <div className="divide">
         {days.map(([k, d, p]) => (
           <button key={k} className="row w-full py-3 text-left" onClick={() => go(`day/${dateOf(week, k, start)}`)}>
@@ -77,11 +80,12 @@ export function Runs() {
       ) : <p className="text-dim">No runs yet. Log one from Tuesday, Thursday or Saturday on the Train tab.</p>}
 
       <h2 className="section mb-1 mt-8">The full plan</h2>
+      {fresh && <p className="mb-2 text-dim">{s.week < 3 ? 'From week 3, the distances follow how far you get in your 20-minute runs.' : `Distances are set to ${Math.round(runScale(s.sessions) * 100)}% of the standard plan, from your first runs.`}</p>}
       <table className="w-full text-left text-[0.92rem]">
         <thead><tr className="text-sm text-dim"><th className="py-1 font-medium">Week</th><th className="font-medium">Tue</th><th className="font-medium">Thu</th><th className="font-medium">Sat</th></tr></thead>
         <tbody>
           {Array.from({ length: 52 }, (_, i) => i + 1).map(w => {
-            const r = runsForWeek(w)
+            const r = runsOf(w)
             return (
               <tr key={w} className={`border-t border-seam align-top ${w === s.week ? 'font-semibold text-amber' : ''}`}>
                 <td className="py-2 pr-2"><span className="block">{w}</span><span className="text-xs font-normal text-dim">{shortDate(weekStart(w, start))}</span></td>

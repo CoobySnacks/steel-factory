@@ -4,17 +4,22 @@ import { StoreProvider, useStore } from './db/store'
 import { makeBackup, setKV } from './db/db'
 import { useRoute } from './ui/router'
 import { Mark } from './ui/art'
+import { PreviewBar } from './ui/PreviewBar'
 import { Onboarding } from './pages/Onboarding'
-import { Home } from './pages/Home'
+import { backToToday, Home } from './pages/Home'
 import { Overview } from './pages/Overview'
 import { Log } from './pages/Log'
 import { Summary } from './pages/Summary'
+import { Baseline } from './pages/Baseline'
 import { Year } from './pages/Year'
 import { Runs } from './pages/Runs'
 import { Clock } from './pages/Clock'
 import { Food } from './pages/Food'
 import { Why } from './pages/Why'
+import { ProfilePage } from './pages/Profile'
 import { Settings } from './pages/Settings'
+import { Account, Fetching, Welcome } from './pages/Account'
+import { online, useCloud } from './db/cloud'
 const Progress = lazy(() => import('./pages/Progress'))
 const Recap = lazy(() => import('./pages/Recap'))
 
@@ -28,7 +33,7 @@ const Tabs = ({ page }: { page: string }) => (
     <div className="mx-auto grid max-w-[34rem] grid-cols-6">
       {TABS.map(({ id, name, Icon }) => {
         const on = page === id
-        return <a key={id} href={`#/${id}`} aria-current={on ? 'page' : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${on ? 'text-amber' : 'text-dim'}`}>{on && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-hot" />}<Icon size={22} />{name}</a>
+        return <a key={id} href={`#/${id}`} onClick={id === 'train' ? backToToday : undefined} aria-current={on ? 'page' : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${on ? 'text-amber' : 'text-dim'}`}>{on && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-hot" />}<Icon size={22} />{name}</a>
       })}
     </div>
   </nav>
@@ -58,6 +63,7 @@ function Pages() {
     case 'day': return <Overview key={arg} id={arg} />
     case 'log': return <Log key={arg} id={arg} />
     case 'done': return <Summary key={arg} id={arg} />
+    case 'baseline': return <Baseline />
     case 'year': return <Year />
     case 'runs': return <Runs />
     case 'clock': return <Clock />
@@ -65,15 +71,26 @@ function Pages() {
     case 'why': return <Why />
     case 'progress': return <Suspense fallback={<main className="page text-dim">Loading charts…</main>}><Progress /></Suspense>
     case 'recap': return <Suspense fallback={null}><Recap key={arg} year={Number(arg)} /></Suspense>
+    case 'profile': return <ProfilePage />
     case 'settings': return <Settings />
+    case 'account': return <Account />
     default: return <Home />
   }
 }
 
 function Shell() {
   const { page } = useRoute()
-  const full = ['day', 'log', 'done', 'recap'].includes(page) // these have their own main button at the bottom
-  return <><Pages />{!full && <Tabs page={TABS.some(t => t.id === page) ? page : 'train'} />}<Splash /></>
+  const full = ['day', 'log', 'done', 'recap', 'baseline'].includes(page) // these have their own main button at the bottom
+  return <><PreviewBar ready /><Pages />{!full && <Tabs page={TABS.some(t => t.id === page) ? page : 'train'} />}<Splash /></>
+}
+
+/** No log on this phone: sign in, wait for the log, or set one up. */
+function NoLog() {
+  const cloud = useCloud()
+  if (!online) return <><PreviewBar ready={false} /><Onboarding /></>
+  if (cloud === undefined) return null
+  if (!cloud?.token) return <Welcome known={cloud?.email} />
+  return cloud.merged ? <Onboarding /> : <Fetching />
 }
 
 /** If a screen breaks, the log is still safe and can still be saved. */
@@ -100,6 +117,6 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 export const App = () => (
   <Guard>
-    <StoreProvider loading={<div className="grid min-h-dvh place-items-center"><Mark size={56} /></div>} empty={<Onboarding />}><Shell /></StoreProvider>
+    <StoreProvider loading={<div className="grid min-h-dvh place-items-center"><Mark size={56} /></div>} empty={<NoLog />}><Shell /></StoreProvider>
   </Guard>
 )

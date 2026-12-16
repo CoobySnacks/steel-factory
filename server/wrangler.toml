@@ -1,0 +1,19 @@
+name = "steel-factory"
+main = "worker.ts"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+ORIGINS = "https://coobysnacks.github.io"
+
+# PEPPER, OWNER_EMAIL, GMAIL_USER and GMAIL_APP_PASSWORD are secrets. They are set with
+# "wrangler secret put" and never written in this file.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "steel-factory"
+database_id = "00000000-0000-0000-0000-000000000000"

@@ -59,7 +59,7 @@ export function Food() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <label>Today, lb<NumberField label="Today’s weight in pounds" min={60} max={600} className="mt-1" value={s.weighins.find(w => w.date === s.today)?.weight ?? null} onChange={n => void logWeight(s.today, n)} /></label>
         <label>Waist {sunday === s.today ? 'today' : shortDate(sunday)}, in<NumberField label="Sunday waist in inches" min={15} max={80} className="mt-1" value={s.waist.find(w => w.date === sunday)?.inches ?? null} onChange={n => void logWaist(sunday, n)} /></label>
-        <label className="col-span-2">Body fat {sunday === s.today ? 'today' : shortDate(sunday)}, %, optional<NumberField label="Sunday body fat percent" min={2} max={70} className="mt-1" value={s.bodyFat.find(w => w.date === sunday)?.percent ?? null} onChange={n => void logBodyFat(sunday, n)} /></label>
+        <label className="col-span-2">Body fat {sunday === s.today ? 'today' : shortDate(sunday)}, %, optional<NumberField label="Sunday body fat percent" min={3} max={60} className="mt-1" value={s.bodyFat.find(w => w.date === sunday)?.percent ?? null} onChange={n => void logBodyFat(sunday, n)} /></label>
       </div>
       {log.length > 0 && (
         <details className="mt-3"><summary className="min-h-11 py-2 text-blue">Recent weigh-ins</summary>

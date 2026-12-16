@@ -5,5 +5,5 @@
     "skipLibCheck": true, "noUnusedLocals": true, "noUnusedParameters": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src"]
+  "include": ["src", "server"]
 }

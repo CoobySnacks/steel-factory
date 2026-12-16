@@ -9,10 +9,10 @@ export interface Block {
 }
 
 export const BLOCKS: Block[] = [
-  { id: 'winter', name: 'Winter build', from: 1, to: 13, goal: 'Gain strength and 4–6 lb', lifting: 'Foundation, then size, then strength. Rep-max check in week 12.', running: 'Build from 1.5-mile runs to a steady 5K.' },
-  { id: 'spring', name: 'Spring cut', from: 14, to: 23, goal: 'Lose ½–¾ lb a week, lose no strength', lifting: 'Keep the weight on the bar. Accessories drop from 3 sets to 2.', running: 'Hard 4-minute rounds on Tuesday, 5 miles on Saturday.' },
+  { id: 'winter', name: 'Winter build', from: 1, to: 13, goal: 'Gain strength and 4–6 lb', lifting: 'Foundation, then size, then strength. In the size weeks, Monday’s accessories get a fourth set. Rep-max check in week 12.', running: 'Build from 1.5-mile runs to a steady 5K.' },
+  { id: 'spring', name: 'Spring cut', from: 14, to: 23, goal: 'Lose ½–¾ lb a week, lose no strength', lifting: 'Keep the weight on the bar. Accessories do one set fewer, never below 2.', running: 'Hard 4-minute rounds on Tuesday, 5 miles on Saturday.' },
   { id: 'summer', name: 'Summer hold', from: 24, to: 35, goal: 'Stay lean, maintain strength', lifting: 'Three sets of 5–7 on the main lifts, week in, week out.', running: 'The running peak. Timed 5K in weeks 25, 30 and 34.' },
-  { id: 'fall', name: 'Fall build', from: 36, to: 47, goal: 'Lifts up, waist unchanged', lifting: 'Size, strength, then a three-week peak. Rep-max check in week 46.', running: 'Hold fitness on 4 miles long and one hard day.' },
+  { id: 'fall', name: 'Fall build', from: 36, to: 47, goal: 'Lifts up, waist unchanged', lifting: 'Size, with a fourth set on Monday’s accessories, then strength, then a three-week peak. Rep-max check in week 46.', running: 'Hold fitness on 4 miles long and one hard day. Thursday can be a bike ride.' },
   { id: 'strength', name: 'Winter strength', from: 48, to: 52, goal: 'Push estimated maxes', lifting: 'Three strength weeks, then two light holiday weeks.', running: 'Hold fitness, then easy holiday miles.' },
 ]
 

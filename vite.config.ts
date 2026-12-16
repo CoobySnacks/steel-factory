@@ -1,13 +1,21 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Relative base: the same build works at any address, including a GitHub Pages sub-folder.
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const service = loadEnv(mode, import.meta.dirname).VITE_SERVICE ?? ''
+  /** The finished site only runs its own code and only talks to the saving service. */
+  const rules = [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+    `connect-src 'self'${service ? ` ${new URL(service).origin}` : ''}`, "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+  ].join('; ')
+  return {
   base: './',
   plugins: [
+    { name: 'rules', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: rules }, injectTo: 'head-prepend' }] },
     react(),
     tailwindcss(),
     VitePWA({
@@ -32,5 +40,6 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], cleanupOutdatedCaches: true },
     }),
   ],
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts'] },
+  }
 })

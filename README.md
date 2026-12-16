@@ -4,11 +4,11 @@
 
 ## Your data
 
-There is no account, server or tracking. Everything a person enters is stored in their own browser on their own phone. Use **Settings → Export backup** to keep a copy.
+The app always works from the phone, also without a connection. When online saving is set up (see `server/README.md`), people sign in with a code by email and their log is also saved to a private database, so a new phone or a cleared browser gets everything back. There are no passwords, no tracking and no ads. **Settings → Export backup** makes an extra copy at any time.
 
 ## Put it on a phone
 
-- **iPhone:** open the link in Safari, tap Share, then **Add to Home Screen**. Open it from the new icon and do the setup there. The icon and the Safari tab keep separate logs.
+- **iPhone:** open the link in Safari, tap Share, then **Add to Home Screen**. Open it from the new icon and sign in there too. Without online saving, the icon and the Safari tab keep separate logs.
 - **Android:** open the link in Chrome, tap the menu, then **Install app** or **Add to Home screen**.
 
 ## Where things are
@@ -18,7 +18,8 @@ There is no account, server or tracking. Everything a person enters is stored in
 | `src/data` | The program itself: calendar, exercises, formulas, runs, food, clock, quotes. Change the plan here. |
 | `src/engine` | The rules that decide every weight, run and food suggestion, with tests beside them. |
 | `src/pages` | The screens. |
-| `src/db` | Saving to the phone, backup and restore. |
+| `src/db` | Saving to the phone, syncing with the online copy, backup and restore. |
+| `server` | The online saving service: sign-in, invites and the database. |
 
 ## Commands
 

@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ISODate, Profile } from '../types'
-import { localToday, weekOf } from '../engine/calendar'
+import { addDays, localToday, weekOf } from '../engine/calendar'
 import type { Ctx } from '../engine/plan'
+import { previewDays } from './preview'
 import { readAll, type AllData } from './db'
 
 export interface Store extends Omit<AllData, 'profile'> {
@@ -26,7 +27,7 @@ export function useToday(): ISODate {
     document.addEventListener('visibilitychange', check)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', check) }
   }, [])
-  return fake ?? today
+  return addDays(fake ?? today, previewDays)
 }
 
 export function StoreProvider({ children, loading, empty }: { children: ReactNode; loading: ReactNode; empty: ReactNode }) {

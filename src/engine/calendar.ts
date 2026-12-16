@@ -34,3 +34,13 @@ export const shortDate = (d: ISODate) => fmt(d, { month: 'short', day: 'numeric'
 export const longDate = (d: ISODate) => fmt(d, { weekday: 'long', month: 'long', day: 'numeric' })
 export const fullDate = (d: ISODate) => fmt(d, { month: 'long', day: 'numeric', year: 'numeric' })
 export const dayName = (d: ISODate) => fmt(d, { weekday: 'long' })
+
+interface Placed { id: ISODate; programStart: ISODate; week: number; real?: true }
+/** Done before the year began, to learn the weights. */
+export const isPractice = (s: Placed) => s.id < s.programStart && !s.real
+/** Puts a workout on the calendar of a moved start date. What was not practice does not become practice. */
+export function moveStart(s: Placed, start: ISODate) {
+  if (s.id >= s.programStart) s.real = true
+  s.programStart = start
+  s.week = weekOf(s.id, start)
+}

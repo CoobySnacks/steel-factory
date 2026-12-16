@@ -2,7 +2,7 @@ import type { ISODate, Maxes, Profile, Session, WeighIn } from '../types'
 import { exercise, MAIN_LIFTS } from '../data/exercises'
 import { LIFT_DAYS } from '../data/sessions'
 import { addDays, blockOf, diffDays, weekOf, weekStart } from './calendar'
-import { bestE1, recordsFor } from './plan'
+import { bestE1, levelOf, recordsFor, type Ctx } from './plan'
 import { bestE1rm } from './progression'
 
 const ENTERED: Record<string, keyof Maxes> = { 'back-squat': 'squat', 'bench-press': 'bench', 'overhead-press': 'press' }
@@ -33,9 +33,19 @@ export function weeklyE1(exerciseId: string, sessions: Session[], start: ISODate
   return [...best].map(([week, value]) => ({ week, value })).sort((a, b) => a.week - b.week)
 }
 
-/** Squat + bench + overhead press. Starts once all three have been logged, then carries each lift forward. */
-export function combinedMax(sessions: Session[], start: ISODate): WeekPoint[] {
-  const lifts = Object.keys(ENTERED).map(id => new Map(weeklyE1(id, sessions, start).map(p => [p.week, p.value])))
+/** A ★ lift's strength level at the end of each week it changed or was trained. */
+export function weeklyLevel(exerciseId: string, ctx: Ctx): WeekPoint[] {
+  const out = new Map<number, number>()
+  for (const p of levelOf(exerciseId, ctx).history) {
+    const w = weekOf(p.date, ctx.profile.startDate)
+    if (w >= 1 && w <= 52) out.set(w, p.level)
+  }
+  return [...out].map(([week, value]) => ({ week, value })).sort((a, b) => a.week - b.week)
+}
+
+/** Squat + bench + overhead press levels. Starts once all three have been logged, then carries each lift forward. */
+export function combinedLevel(ctx: Ctx): WeekPoint[] {
+  const lifts = Object.keys(ENTERED).map(id => new Map(weeklyLevel(id, ctx).map(p => [p.week, p.value])))
   const weeks = [...new Set(lifts.flatMap(l => [...l.keys()]))].sort((a, b) => a - b)
   const latest: (number | null)[] = lifts.map(() => null)
   return weeks.flatMap(week => {
@@ -94,7 +104,7 @@ export interface YearSummary {
 
 export function yearSummary(sessions: Session[], start: ISODate): YearSummary {
   const end = weekStart(53, start)
-  const s = sessions.filter(x => x.performedOn >= start && x.performedOn < end && x.finishedAt)
+  const s = sessions.filter(x => (x.performedOn >= start || (x.real && x.programStart === start)) && x.performedOn < end && x.finishedAt)
   const sets = s.flatMap(x => x.entries.flatMap(e => e.sets.filter(q => q.done)))
   return {
     lifts: s.filter(x => LIFT_DAYS.includes(x.kind)).length,

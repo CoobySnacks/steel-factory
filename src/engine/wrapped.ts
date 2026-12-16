@@ -1,6 +1,6 @@
 import type { BodyFatLog, ISODate, Session, WaistLog, WeighIn } from '../types'
 import { exercise, MAIN_LIFTS } from '../data/exercises'
-import { DAYS } from '../data/sessions'
+import { planOf } from './plan'
 import { diffDays, mondayOf, weekday } from './calendar'
 import { recordsFor } from './plan'
 import { bestE1rm, doneSets } from './progression'
@@ -37,7 +37,7 @@ export function minutesOf(s: Session): number {
   const clock = s.finishedAt ? (s.finishedAt - s.startedAt) / 60_000 : 0
   if (localDay(s.startedAt) === s.performedOn && clock >= 10 && clock <= 180) return clock
   const run = s.run?.cross ? s.run.cross.minutes ?? 0 : (s.run?.seconds ?? 0) / 60
-  return s.entries.some(e => e.sets.some(x => x.done)) ? DAYS[s.kind].minutes ?? run : run
+  return s.entries.some(e => e.sets.some(x => x.done)) ? planOf(s).minutes ?? run : run
 }
 
 const THINGS: { one: string; many: string; lb: number }[] = [
@@ -99,7 +99,7 @@ export function recap(year: number, { sessions, weighins, waist, bodyFat }: Reca
 
   const done = s.flatMap(x => x.entries.flatMap(e => doneSets(e.sets).map(q => ({ ...q, id: e.exerciseId, unit: e.scheme.unit, date: x.performedOn }))))
   const daily = s.map(x => ({ value: poundsIn(x), date: x.performedOn }))
-  const timed = s.map(x => ({ minutes: minutesOf(x), date: x.performedOn, name: DAYS[x.kind].name }))
+  const timed = s.map(x => ({ minutes: minutesOf(x), date: x.performedOn, name: planOf(x).name }))
   const pounds = daily.reduce((a, d) => a + d.value, 0)
 
   const lifts = MAIN_LIFTS.flatMap((id): LiftYear[] => {

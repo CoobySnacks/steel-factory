@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { diffDays, shortDate } from '../engine/calendar'
 import { makeBackup, setKV } from '../db/db'
 import { useStore } from '../db/store'
+import { online } from '../db/cloud'
 
 /** Saves the backup file. On phones the share sheet comes first, so it can go to Files or Drive. */
 export function useExport() {
@@ -36,6 +37,7 @@ export function BackupReminder() {
   const snoozed = s.kv.backupSnooze as string | undefined
   const first = s.sessions.map(x => x.performedOn).sort()[0]
   const since = last ?? first
+  if (online) return null // saved online, or the card to set that up is already showing
   if (!since || diffDays(s.today, since) < 30 || (snoozed && diffDays(s.today, snoozed) < 7)) return null
   return (
     <div className="card mt-4">

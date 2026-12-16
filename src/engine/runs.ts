@@ -1,11 +1,12 @@
-import type { DayKind, ISODate, RunLog, RunPlan, Session } from '../types'
+import { HOLIDAY_WEEKS } from '../data/program'
+import type { DayKind, ISODate, Profile, RunLog, RunPlan, Session, Settings } from '../types'
 import { INTERVALS, runsForWeek } from '../data/runs'
-import { blockOf, weekOf } from './calendar'
-import { byTime } from './plan'
+import { addDays, blockOf, weekday, weekOf } from './calendar'
+import { byTime, type Ctx } from './plan'
 
 /** Logged anything real: miles, interval rounds, or cross-training minutes. */
 export const runDone = (r: RunLog | null | undefined): boolean =>
-  !!r && (r.cross ? (r.cross.minutes ?? 0) > 0 : (r.miles ?? 0) > 0 || (r.rounds ?? 0) > 0)
+  !!r && (r.cross ? (r.cross.minutes ?? 0) > 0 : (r.miles ?? 0) > 0 || (r.rounds ?? 0) > 0 || (!!r.plan.minutes && (r.seconds ?? 0) > 0))
 
 const runsDoneInWeek = (week: number, start: ISODate, sessions: Session[]) =>
   sessions.filter(s => s.programStart === start && s.week === week && runDone(s.run)).length
@@ -22,9 +23,37 @@ export function runWeekFor(week: number, start: ISODate, sessions: Session[], to
   return planWeek
 }
 
-export function runFor(kind: DayKind, week: number, start: ISODate, sessions: Session[], today: ISODate): RunPlan | null {
+const BIKE: RunPlan = { type: 'easy', miles: null, bike: true, label: '25–30 min easy bike' }
+
+const FIND_RUN: RunPlan = { type: 'easy', miles: null, minutes: 20, label: '20 min easy' }
+/** Miles an experienced runner covers in 20 easy minutes. The plan's distances are written for that. */
+const REFERENCE = 1.7
+/** Used when someone new has not logged a single discovery run. */
+const NO_RUNS = 0.75
+
+/** How much of the plan's distances someone new runs, from what they covered in 20 minutes. */
+export function runScale(sessions: Session[]): number {
+  const covered = sessions.flatMap(({ run: r }) => (r?.plan.minutes && !r.cross && r.miles && r.seconds ? [(r.miles / r.seconds) * 1200] : []))
+  if (!covered.length) return NO_RUNS
+  return Math.min(1.25, Math.max(0.5, covered.reduce((a, b) => a + b, 0) / covered.length / REFERENCE))
+}
+
+const quarter = (x: number) => Math.max(0.25, Math.round(x * 4) / 4)
+/** Distances follow the scale. Intervals keep their times, and a 5K is always 3.1 miles. */
+export function scaleRun(p: RunPlan, k: number): RunPlan {
+  if (p.miles == null || p.type === '5k' || k === 1) return p
+  const miles = quarter(p.miles * k), max = p.milesMax && quarter(p.milesMax * k)
+  const { milesMax: _, ...rest } = p
+  return { ...rest, miles, ...(max && max > miles ? { milesMax: max } : {}), label: `${miles}${max && max > miles ? `–${max}` : ''} mi${p.type === 'easy' ? ' easy' : ''}` }
+}
+
+/** newcomer = someone who can't run 1.5 miles yet, or doesn't know. */
+export function runFor(kind: DayKind, week: number, start: ISODate, sessions: Session[], today: ISODate, newcomer = false, bike = false): RunPlan | null {
   if (kind !== 'tue' && kind !== 'thu' && kind !== 'sat') return null
-  return runsForWeek(blockOf(week).id === 'winter' ? runWeekFor(week, start, sessions, today) : week)[kind]
+  if (bike && kind === 'thu') return runsForWeek(week).thu.optional ? { ...BIKE, optional: true } : BIKE
+  if (newcomer && week <= 2) return FIND_RUN
+  const plan = runsForWeek(blockOf(week).id === 'winter' ? runWeekFor(week, start, sessions, today) : week)[kind]
+  return newcomer ? scaleRun(plan, runScale(sessions)) : plan
 }
 
 const mph = (r: RunLog) => (r.miles && r.seconds ? r.miles / (r.seconds / 3600) : null)
@@ -82,4 +111,31 @@ export function weeklyMiles(sessions: Session[], start: ISODate) {
     if (w >= 1 && w <= 52 && run.miles && !run.cross) m.set(w, (m.get(w) ?? 0) + run.miles)
   }
   return [...m].map(([week, value]) => ({ week, value })).sort((a, b) => a.week - b.week)
+}
+
+// ---------- Thursday: run or bike ----------
+
+/** A switch made for the fall ends with the fall. One made in Settings stays. */
+export function thursdayMode(week: number, { profile, settings }: { profile: Profile; settings: Settings }): 'run' | 'bike' {
+  const t = settings.thursday
+  if (!t) return 'run'
+  if (t.by === 'fall') return t.year === profile.startDate && week >= 1 && blockOf(week).id === 'fall' ? t.mode : 'run'
+  return t.mode
+}
+
+/** Asked once, when the Fall build starts. */
+export const askAboutBike = (week: number, ctx: Ctx) =>
+  week >= 36 && week <= 39 && ctx.settings.fallAsked !== ctx.profile.startDate && thursdayMode(week, ctx) === 'run'
+
+/** The run for a day, with everything this person has chosen. */
+export const runOn = (kind: DayKind, week: number, ctx: Ctx, today: ISODate) =>
+  runFor(kind, week, ctx.profile.startDate, ctx.sessions, today, !!ctx.profile.newRunner, thursdayMode(week, ctx) === 'bike')
+
+/** Squats and deadlifts the day before a run that needs fresh legs. */
+export function legsBeforeRun(kind: DayKind, date: ISODate, ctx: Ctx): 'intervals' | 'run' | null {
+  if (kind !== 'B' && kind !== 'C') return null
+  if (HOLIDAY_WEEKS.includes(weekOf(date, ctx.profile.startDate))) return null // both holiday lifts have squats
+  const day = addDays(date, 1), start = ctx.profile.startDate, week = weekOf(day, start)
+  if (weekday(day) !== 1) return null
+  return runOn('tue', week, ctx, date)?.type === 'interval' ? 'intervals' : 'run'
 }

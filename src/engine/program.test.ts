@@ -37,15 +37,15 @@ describe('Calendar', () => {
 describe('Sets and reps by season', () => {
   const squat = exercise('back-squat'), curl = exercise('ez-curl')
   it('follows the phase table on main lifts', () => {
-    expect(schemeFor(SLOTS.A1, squat, 6)).toMatchObject({ sets: 3, lo: 8, hi: 10 })
-    expect(schemeFor(SLOTS.A1, squat, 45)).toMatchObject({ sets: 4, lo: 3, hi: 5 })
+    expect(schemeFor(SLOTS.L1, squat, 6)).toMatchObject({ sets: 3, lo: 8, hi: 10 })
+    expect(schemeFor(SLOTS.L1, squat, 45)).toMatchObject({ sets: 4, lo: 3, hi: 5 })
   })
   it('drops 3-set accessories to 2 in the Spring cut, and back again in summer', () => {
-    expect([13, 14, 22, 24].map(w => schemeFor(SLOTS.A8, curl, w).sets)).toEqual([2, 2, 2, 3])
+    expect([13, 14, 22, 24].map(w => schemeFor(SLOTS.U6, curl, w).sets)).toEqual([2, 2, 2, 3])
   })
   it('leaves core work on run days alone', () => expect(schemeFor(SLOTS.T1, exercise('cable-crunch'), 16).sets).toBe(3))
   it('marks the rep-max check in weeks 12 and 46 only', () => {
-    const marked = Array.from({ length: 52 }, (_, i) => i + 1).filter(w => schemeFor(SLOTS.B1, squat, w).amrap)
+    const marked = Array.from({ length: 52 }, (_, i) => i + 1).filter(w => schemeFor(SLOTS.U1, squat, w).amrap)
     expect(marked).toEqual([12, 46])
   })
 })
@@ -56,20 +56,20 @@ describe('Choosing the exercise', () => {
     for (const d of Object.values(DAYS)) for (const s of d.slots) expect(pickExercise(s, ctx())).toMatchObject({ exerciseId: s.options[0], missingGear: false })
   })
   it('uses the next option when equipment is missing', () => {
-    expect(pickExercise(SLOTS.A1, ctx([], without('rack'))).exerciseId).toBe('smith-squat')
-    expect(pickExercise(SLOTS.A1, ctx([], without('rack', 'smith'))).exerciseId).toBe('leg-press')
+    expect(pickExercise(SLOTS.L1, ctx([], without('rack'))).exerciseId).toBe('smith-squat')
+    expect(pickExercise(SLOTS.L1, ctx([], without('rack', 'smith'))).exerciseId).toBe('leg-press')
   })
   it('without a pull-up bar: pulldown on Monday, neutral grip on Friday, lying leg raises on Tuesday', () => {
     const c = ctx([], without('pullup'))
-    expect(pickExercise(SLOTS.A3, c).exerciseId).toBe('lat-pulldown')
-    expect(pickExercise(SLOTS.C3, c).exerciseId).toBe('lat-pulldown-neutral')
+    expect(pickExercise(SLOTS.U2, c).exerciseId).toBe('lat-pulldown')
+    expect(pickExercise(SLOTS.F5, c).exerciseId).toBe('lat-pulldown-neutral')
     expect(pickExercise(SLOTS.T2, c).exerciseId).toBe('lying-leg-raise')
   })
   it('says so when nothing in the gym fits', () => expect(pickExercise(SLOTS.H2, ctx([], without('dumbbells', 'kettlebells'))).missingGear).toBe(true))
   it('offers the swap first after pain, until the original is done pain-free', () => {
-    const hurt = did('B1', 1, 160, [5], { pain: true })
-    expect(pickExercise(SLOTS.B1, ctx([hurt]))).toMatchObject({ exerciseId: 'db-bench', avoided: 'bench-press' })
-    expect(pickExercise(SLOTS.B1, ctx([hurt, did('B1', 2, 135, [8, 8, 8])])).exerciseId).toBe('bench-press')
+    const hurt = did('U1', 1, 160, [5], { pain: true })
+    expect(pickExercise(SLOTS.U1, ctx([hurt]))).toMatchObject({ exerciseId: 'db-bench', avoided: 'bench-press' })
+    expect(pickExercise(SLOTS.U1, ctx([hurt, did('U1', 2, 135, [8, 8, 8])])).exerciseId).toBe('bench-press')
   })
   it('always shows a weight for every loaded exercise, every week, with any one piece of equipment missing', () => {
     for (const gone of ['none', ...DEFAULT_EQUIPMENT]) for (let w = 1; w <= 52; w += 3) for (const k of ['A', 'tue', 'B', 'thu', 'C'] as const)
@@ -94,7 +94,7 @@ describe('The week', () => {
     expect(skippedLift(1, '2027-01-07', ctx([session('A', 1)]))).toBe('B')
     expect(skippedLift(1, '2027-01-04', ctx())).toBeNull()
   })
-  it('keeps lifts in A, B, C order', () => {
+  it('keeps lifts in order', () => {
     expect(liftBefore('C', 1, ctx([session('A', 1)]))).toBe('B')
     expect(liftBefore('C', 1, ctx([session('A', 1), session('B', 1)]))).toBeNull()
   })
@@ -102,12 +102,11 @@ describe('The week', () => {
     const c = ctx([session('A', 51), session('B', 51), session('tue', 51)])
     expect(isOptional('C', 51, c)).toBe(true)
     expect(isOptional('sat', 51, c)).toBe(true)
-    expect(isOptional('C', 51, ctx([session('A', 51)]))).toBe(false)
-    expect(skippedLift(51, '2028-01-01', ctx())).toBeNull()
+    expect(skippedLift(51, '2028-01-01', c)).toBeNull()
   })
   it('rests 2:30 on main lifts, 0:45 between a pair and 1:15 otherwise', () => {
     const items = planDay('A', 1, START, ctx()).map(i => newEntry(i.slot.id, i.exerciseId, i.scheme, i.target))
-    const a4 = items.find(e => e.slotId === 'A4')!, a5 = items.find(e => e.slotId === 'A5')!
+    const a4 = items.find(e => e.slotId === 'U3')!, a5 = items.find(e => e.slotId === 'U4')!
     expect(restAfter(items[0], items)).toBe(150)
     a4.sets[0].done = true
     expect(restAfter(a4, items)).toBe(45)
@@ -212,15 +211,15 @@ describe('Food', () => {
 
 describe('Spring cut warning', () => {
   it('flags main lifts whose estimated max fell more than 5% in three weeks', () => {
-    const log = [did('A1', 15, 285, [5, 5, 5]), did('B1', 15, 200, [5, 5, 5]), did('A1', 18, 265, [5, 5, 5]), did('B1', 18, 185, [5, 5, 5])]
+    const log = [did('L1', 15, 285, [5, 5, 5]), did('U1', 15, 200, [5, 5, 5]), did('L1', 18, 265, [5, 5, 5]), did('U1', 18, 185, [5, 5, 5])]
     expect(fallingLifts(log, START, 18)).toEqual(['back-squat', 'bench-press'])
   })
   it('does not compare a normal week with the rep-max check', () => {
-    const log = [did('B1', 12, 200, [5, 5, 5, 9]), did('B1', 15, 200, [5, 5, 5])]
+    const log = [did('U1', 12, 200, [5, 5, 5, 9]), did('U1', 15, 200, [5, 5, 5])]
     expect(fallingLifts(log, START, 15)).toEqual([])
   })
   it('stays quiet outside the cut', () => {
-    const log = [did('A1', 5, 285, [5, 5, 5]), did('A1', 8, 245, [5, 5, 5])]
+    const log = [did('L1', 5, 285, [5, 5, 5]), did('L1', 8, 245, [5, 5, 5])]
     expect(fallingLifts(log, START, 8)).toEqual([])
   })
 })

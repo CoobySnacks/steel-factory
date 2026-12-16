@@ -5,10 +5,12 @@ import { BLOCKS } from '../data/program'
 import { exercise, MAIN_LIFTS } from '../data/exercises'
 import { addDays, shortDate, weekOf, weekStart } from '../engine/calendar'
 import { fiveKs, timeText, weeklyMiles } from '../engine/runs'
-import { avg7, combinedMax, weeklyE1, type WeekPoint } from '../engine/stats'
+import { avg7, combinedLevel, weeklyLevel, type WeekPoint } from '../engine/stats'
 import { recapYears } from '../engine/wrapped'
 import { useStore } from '../db/store'
+import { FAT_NOTE } from '../ui/format'
 import { go } from '../ui/router'
+import { Levels } from './Levels'
 
 const DIM = '#a3adb7', SEAM = '#2e353d', HOT = '#ff8a24'
 const SHORT: Record<string, string> = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall', strength: 'Str.' }
@@ -78,11 +80,12 @@ export default function Progress() {
       <h1 className="title">{s.profile.name}</h1>
       <p className="mt-1 text-dim">Week 1 to 52. Dotted lines mark where each block starts.</p>
       {recapYears(s.today, s.sessions).map(y => <button key={y} className="btn btn-hot mt-3 w-full" onClick={() => go(`recap/${y}`)}>Open your {y} in steel</button>)}
-      <Chart title="Squat + bench + press" unit="lb" points={combinedMax(s.sessions, start)} empty="Shows up once you have logged all three lifts." note="Estimated maxes added together." />
-      {MAIN_LIFTS.map(id => <Chart key={id} title={exercise(id).name.replace('Standing barbell ', '').replace('Barbell ', '')} unit="lb" points={weeklyE1(id, s.sessions, start)} empty="Nothing logged yet." note={id === 'pull-up' ? 'Estimated max, with body weight.' : 'Estimated max.'} />)}
+      <Levels />
+      <Chart title="Squat + bench + press" unit="lb" points={combinedLevel(s.ctx)} empty="Shows up once you have logged all three lifts." note="Strength levels added together." />
+      {MAIN_LIFTS.map(id => <Chart key={id} title={exercise(id).name.replace('Standing barbell ', '').replace('Barbell ', '')} unit="lb" points={weeklyLevel(id, s.ctx)} empty="Nothing logged yet." note={id === 'pull-up' ? 'Strength level, with body weight.' : 'Strength level.'} />)}
       <Chart title="Body weight" unit="lb" format={one} points={weight} empty="Weigh in twice in a week to see an average." note="7-day average." />
       <Chart title="Waist" unit="in" format={one} points={inYear(s.waist).map(w => ({ week: w.week, value: w.inches })).sort(byWeek)} empty="Measure on Sunday’s rest card." />
-      <Chart title="Body fat" unit="%" format={one} points={inYear(s.bodyFat).map(w => ({ week: w.week, value: w.percent })).sort(byWeek)} empty="Optional. Add it on Sunday’s rest card." />
+      <Chart title="Body fat" unit="%" format={one} points={inYear(s.bodyFat).map(w => ({ week: w.week, value: w.percent })).sort(byWeek)} empty="Optional. Add it on Sunday’s rest card." note={FAT_NOTE} />
       <Chart title="Weekly miles" unit="mi" format={one} bars points={weeklyMiles(s.sessions, start)} empty="Log a run to start this one." />
       <Chart title="5K time" unit="min" format={timeText} points={inYear(fiveKs(s.sessions)).map(r => ({ week: r.week, value: r.seconds })).sort(byWeek)} empty="Your first 5K check is in week 13." note="Lower is faster." />
     </main>
