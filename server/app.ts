@@ -23,7 +23,7 @@ export interface Env {
 export type Mailer = (to: string, code: string) => Promise<void>
 
 const MIN = 60_000, DAY = 86_400_000
-export const LIMITS = { codeLife: 15 * MIN, tries: 5, triesInAll: 15, between: MIN, perPair: 10, perEmail: 20, perAddress: 30, perDay: 150, newPerDay: 30, guessesPerAddress: 60, tokenLife: 400 * DAY, rows: 200, pull: 100, body: 1_500_000, value: 400_000, devices: 10 }
+export const LIMITS = { codeLife: 15 * MIN, tries: 5, triesInAll: 15, between: MIN, perPair: 10, perEmail: 20, perAddress: 30, perDay: 150, newPerDay: 30, guessesPerAddress: 60, tokenLife: 400 * DAY, rows: 200, pull: 25, body: 1_500_000, value: 400_000, devices: 10 }
 
 class Refuse extends Error { constructor(public status: number, public code: string) { super(code) } }
 
@@ -139,7 +139,7 @@ async function sendCode(body: Record<string, unknown>, env: Env, mail: Mailer, n
   if (last && now - last.sent < LIMITS.between) throw new Refuse(429, 'wait')
   // Per email and network first, so a stranger can't use up someone else's tries. New emails have a
   // small pool of their own, so people with an account can always get in.
-  const counted: [string, number][] = [[`pair:${await print(env, `${address} ${email}`)}`, LIMITS.perPair], [`mail:${email}`, LIMITS.perEmail], who === 'new' ? ['mail-new', LIMITS.newPerDay] : ['mail', LIMITS.perDay]]
+  const counted: [string, number][] = [[`pair:${await print(env, `${address} ${email}`)}`, LIMITS.perPair], [`mail:${await print(env, email)}`, LIMITS.perEmail], who === 'new' ? ['mail-new', LIMITS.newPerDay] : ['mail', LIMITS.perDay]]
   for (const [key, limit] of counted) await count(key, limit, env, now)
   const code = newCode()
   await env.DB.batch([

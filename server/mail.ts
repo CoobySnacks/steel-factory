@@ -43,6 +43,6 @@ export async function sendCodeMail(user: string, pass: string, to: string, code:
     await Promise.race([talk(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('mail took too long')), 15_000) })])
   } finally {
     clearTimeout(timer)
-    await socket.close().catch(() => {})
+    void socket.close().catch(() => {}) // not awaited: it hangs while a connection is still opening
   }
 }

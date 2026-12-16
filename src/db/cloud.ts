@@ -106,7 +106,7 @@ export const ownerCall = async (body: object = {}): Promise<{ invite: string; pe
 const TEXT: Record<string, string> = {
   offline: 'No connection. Check your internet and try again.',
   email: 'That does not look like an email address.',
-  invite: 'This app is private. Type the invite code, or open the invite link you were sent.',
+  invite: 'This app is private. Type the invite code. It is the last part of the link you were sent.',
   wait: 'A code was just sent. Wait a minute before asking for another.',
   limit: 'Too many tries today. Try again tomorrow.',
   mail: 'The email could not be sent. Try again in a minute.',

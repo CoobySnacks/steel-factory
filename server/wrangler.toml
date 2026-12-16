@@ -16,4 +16,4 @@ ORIGINS = "https://coobysnacks.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "steel-factory"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "c1a7073a-63a2-40cd-8cc0-1488090480bc"

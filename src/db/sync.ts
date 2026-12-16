@@ -14,7 +14,7 @@ const SYNCED = ['profile', 'settings', 'sessions', 'weighins', 'waist', 'bodyFat
 const TABLES = SYNCED.join()
 /** Small notes that follow the person. The rest of kv is about this phone only. */
 const follows = (key: string) => key === 'firstUse' || key === 'discoveryHello' || key.startsWith('sunday:')
-const CHUNK_ROWS = 100, CHUNK_CHARS = 200_000
+const CHUNK_ROWS = 100, CHUNK_CHARS = 60_000
 
 export class ApiError extends Error { constructor(public code: string) { super(code) } }
 export type Api = (path: string, body: unknown, token?: string | null) => Promise<any>

@@ -74,6 +74,12 @@ export function Onboarding() {
               <p className="text-dim">In Safari, tap Share, then Add to Home Screen, and open the app from there. The home-screen app keeps its own log, separate from this browser tab, so set it up in one place.</p>
             </div>
           )}
+          {online && !previewing && isIOS() && !standalone() && (
+            <div className="card mt-5">
+              <div className="mb-1 font-semibold">Already use the app from your Home Screen?</div>
+              <p className="text-dim">Stop here. Open it from the icon and sign in there with this same email, so your log comes with you.</p>
+            </div>
+          )}
           <SignedInAs />
           <div className="mt-5"><Restore overwrite={false} /></div>
         </div>
