@@ -43,6 +43,20 @@ describe('A lost phone', () => {
     expect(await fresh.kv.toArray()).toEqual([{ key: 'sunday:2027-01-10', value: { prep: true } }]) // notes about one phone stay there
     expect(await unsaved(fresh)).toBe(0)
   })
+  it('takes a skipped workout along, also to a phone that updates later', async () => {
+    const w = await world(), a = w.phone(), b = w.phone()
+    await a.profile.put(profile())
+    await w.join(a); await w.join(b)
+    await a.kv.put({ key: 'skip:2027-01-04', value: true })
+    await w.save(a); await w.save(b)
+    expect(await b.kv.get('skip:2027-01-04')).toBeTruthy()
+    // b ran the version before skips existed: it read past that record without keeping it.
+    await b.kv.clear(); await b.shadow.delete('kv:skip:2027-01-04')
+    await b.cloud.update(1, { tables: 'profile,settings,sessions,weighins,waist,bodyFat,protein,adjustments,kv' })
+    await w.save(b)
+    expect(await b.kv.get('skip:2027-01-04')).toBeTruthy()
+    expect([await unsaved(a), await unsaved(b)]).toEqual([0, 0])
+  })
   it('survives a connection that drops halfway, both ways', async () => {
     const w = await world(), old = w.phone(), fresh = w.phone()
     await old.profile.put(profile())

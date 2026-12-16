@@ -46,7 +46,7 @@ export function Overview({ id }: { id: ISODate }) {
     : planDay(kind, week, date, s.ctx, preview).map(i => ({ ...i, stack: i.stack, weight: i.target.weight, why: i.target.why, move: i.target.move }))
   const first = !preview && liftBefore(kind, week, s.ctx)
   const legs = preview || session || performOn === id ? null : legsBeforeRun(kind, performOn, s.ctx)
-  const upper = dateOf(week, 'A', s.profile.startDate), upperOpen = !sessionOn(upper, s.sessions)?.finishedAt
+  const upper = dateOf(week, 'A', s.profile.startDate), upperOpen = !sessionOn(upper, s.sessions)?.finishedAt && !s.ctx.skipped?.includes(upper)
   const practice = week < 1
   const outside = week > 52 || (practice && !session && week < s.week)
 

@@ -94,6 +94,16 @@ describe('The week', () => {
     expect(skippedLift(1, '2027-01-07', ctx([session('A', 1)]))).toBe('B')
     expect(skippedLift(1, '2027-01-04', ctx())).toBeNull()
   })
+  it('stops asking about a lift that was skipped on purpose', () => {
+    const c = { ...ctx(), skipped: ['2027-01-04'] }
+    expect(skippedLift(1, '2027-01-06', c)).toBeNull()
+    expect(skippedLift(1, '2027-01-07', c)).toBe('B') // another missed lift is asked about once too
+    expect(skippedLift(1, '2027-01-08', { ...c, skipped: ['2027-01-04', '2027-01-06'] })).toBeNull()
+    expect(skippedLift(2, '2027-01-13', c)).toBe('A') // only that week
+    expect(liftBefore('B', 1, c)).toBeNull()
+    expect(liftBefore('C', 1, c)).toBe('B')
+    expect(planDay('A', 2, '2027-01-11', c)).toEqual(planDay('A', 2, '2027-01-11', ctx())) // weights don't change
+  })
   it('keeps lifts in order', () => {
     expect(liftBefore('C', 1, ctx([session('A', 1)]))).toBe('B')
     expect(liftBefore('C', 1, ctx([session('A', 1), session('B', 1)]))).toBeNull()

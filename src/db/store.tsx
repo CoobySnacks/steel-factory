@@ -4,7 +4,7 @@ import type { ISODate, Profile } from '../types'
 import { addDays, localToday, weekOf } from '../engine/calendar'
 import type { Ctx } from '../engine/plan'
 import { previewDays } from './preview'
-import { readAll, type AllData } from './db'
+import { readAll, skippedDays, type AllData } from './db'
 
 export interface Store extends Omit<AllData, 'profile'> {
   profile: Profile
@@ -38,7 +38,7 @@ export function StoreProvider({ children, loading, empty }: { children: ReactNod
     const latest = [...data.weighins].sort((a, b) => a.date.localeCompare(b.date)).pop()
     return {
       ...data, profile: data.profile, today, week: weekOf(today, data.profile.startDate),
-      ctx: { profile: data.profile, settings: data.settings, sessions: data.sessions, bodyWeight: latest?.weight ?? data.profile.bodyWeight },
+      ctx: { profile: data.profile, settings: data.settings, sessions: data.sessions, bodyWeight: latest?.weight ?? data.profile.bodyWeight, skipped: skippedDays(data.kv) },
     }
   }, [data, today])
   if (!data) return <>{loading}</>

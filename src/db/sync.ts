@@ -11,9 +11,10 @@ import type { Cloud, Shadow, SteelDB } from './db'
  * of anything else the newest one stays.
  */
 const SYNCED = ['profile', 'settings', 'sessions', 'weighins', 'waist', 'bodyFat', 'protein', 'adjustments', 'kv'] as const
-const TABLES = SYNCED.join()
+/** What this version saves. When it changes, the next sync reads the whole online copy once more. */
+const TABLES = `${SYNCED.join()},skip`
 /** Small notes that follow the person. The rest of kv is about this phone only. */
-const follows = (key: string) => key === 'firstUse' || key === 'discoveryHello' || key.startsWith('sunday:')
+const follows = (key: string) => key === 'firstUse' || key === 'discoveryHello' || key.startsWith('sunday:') || key.startsWith('skip:')
 const CHUNK_ROWS = 100, CHUNK_CHARS = 60_000
 
 export class ApiError extends Error { constructor(public code: string) { super(code) } }

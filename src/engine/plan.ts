@@ -16,6 +16,8 @@ export interface Ctx {
   sessions: Session[]
   /** Latest weigh-in, or the onboarding number. */
   bodyWeight: number
+  /** Workouts the person chose to skip, by day. The app stops asking for them. They can still be done. */
+  skipped?: ISODate[]
 }
 
 export const byTime = (a: Session, b: Session) => a.performedOn.localeCompare(b.performedOn) || a.startedAt - b.startedAt
@@ -471,18 +473,21 @@ export const dateOf = (week: number, kind: DayKind, start: ISODate) => addDays(w
 export const sessionOn = (id: ISODate, sessions: Session[]) => sessions.find(s => s.id === id)
 const finished = (week: number, kind: DayKind, ctx: Ctx) => !!sessionOn(dateOf(week, kind, ctx.profile.startDate), ctx.sessions)?.finishedAt
 
-/** The earliest lift this week whose day has passed and which is not finished. */
+/** Nothing left to ask about: done, or skipped on purpose. */
+const settled = (week: number, kind: DayKind, ctx: Ctx) => finished(week, kind, ctx) || !!ctx.skipped?.includes(dateOf(week, kind, ctx.profile.startDate))
+
+/** The earliest lift this week whose day has passed and which is neither finished nor skipped on purpose. */
 export function skippedLift(week: number, today: ISODate, ctx: Ctx): DayKind | null {
   if (week < 1 || week > 52) return null
   const holiday = HOLIDAY_WEEKS.includes(week)
   if (holiday && weekIsOld(week, ctx)) return null
-  return LIFT_DAYS.slice(0, holiday ? 2 : 3).find(k => dateOf(week, k, ctx.profile.startDate) < today && !finished(week, k, ctx)) ?? null
+  return LIFT_DAYS.slice(0, holiday ? 2 : 3).find(k => dateOf(week, k, ctx.profile.startDate) < today && !settled(week, k, ctx)) ?? null
 }
 
 /** A lift that should come before this one in the same week (Upper → Lower → Full body). */
 export function liftBefore(kind: DayKind, week: number, ctx: Ctx): DayKind | null {
   if (week < 1 || HOLIDAY_WEEKS.includes(week)) return null
-  return LIFT_DAYS.slice(0, Math.max(0, LIFT_DAYS.indexOf(kind))).find(k => !finished(week, k, ctx)) ?? null
+  return LIFT_DAYS.slice(0, Math.max(0, LIFT_DAYS.indexOf(kind))).find(k => !settled(week, k, ctx)) ?? null
 }
 
 /** Holiday weeks: two lifts and one run are the whole job, so the rest is extra. */
