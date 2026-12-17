@@ -39,17 +39,13 @@ export function testService() {
     }), env, async (to, code) => { if (state.mailFails) throw new Error('no mail'); mailbox.push({ to, code }) }, state.now)
     return { status: res.status, body: await res.json() as any, headers: res.headers }
   }
-  const invite = async () => {
-    const t = await signIn('owner@example.com')
-    return (await call('/owner', {}, { token: t })).body.invite as string
-  }
-  const signIn = async (email: string, code?: string) => {
+  const signIn = async (email: string) => {
     state.now += 61_000
-    const sent = await call('/code', { email, invite: code })
+    const sent = await call('/code', { email })
     if (sent.status !== 200) throw new Error(sent.body.error)
-    const r = await call('/verify', { email, code: mailbox[mailbox.length - 1].code, invite: code })
+    const r = await call('/verify', { email, code: mailbox[mailbox.length - 1].code })
     if (r.status !== 200) throw new Error(r.body.error)
     return r.body.token as string
   }
-  return { env, mailbox, state, call, signIn, invite }
+  return { env, mailbox, state, call, signIn }
 }

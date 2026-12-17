@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { db, eraseAll, makeBackup, restoreBackup, saveProfile, SteelDB } from '../src/db/db'
 import { weekOf } from '../src/engine/calendar'
-import { ApiError, belongsToOther, deleteAccount, forgetSignIn, inviteIn, scan, signIn, signOut, sync, unsaved, type Api } from '../src/db/sync'
+import { ApiError, belongsToOther, deleteAccount, forgetSignIn, scan, signIn, signOut, sync, unsaved, type Api } from '../src/db/sync'
 import { did, run, session } from '../src/engine/testkit'
 import type { Profile } from '../src/types'
 import { testService } from './testdb'
@@ -10,7 +10,7 @@ import { testService } from './testdb'
 /** Phones against the real service code, with real browser storage rules. */
 let n = 0
 async function world(email = 'sam@example.com') {
-  const s = testService(), invite = await s.invite()
+  const s = testService()
   let cut: number | null = null // the connection drops after this many answers
   const api: Api = async (path, body, token) => {
     if (!s.state.online || cut === 0) throw new ApiError('offline')
@@ -21,9 +21,9 @@ async function world(email = 'sam@example.com') {
   }
   const now = () => (s.state.now += 1000)
   const phone = () => new SteelDB(`phone-${++n}`)
-  const join = async (d: SteelDB, who = email) => { await signIn(d, { token: await s.signIn(who, invite), email: who, owner: false }); await sync(d, api, now) }
+  const join = async (d: SteelDB, who = email) => { await signIn(d, { token: await s.signIn(who), email: who, owner: false }); await sync(d, api, now) }
   const save = (d: SteelDB) => sync(d, api, now)
-  return { s, api, now, phone, join, save, invite, dropAfter: (x: number | null) => { cut = x } }
+  return { s, api, now, phone, join, save, dropAfter: (x: number | null) => { cut = x } }
 }
 const profile = (o: Partial<Profile> = {}) => ({ id: 1 as const, name: 'Sam', bodyWeight: 180, maxes: { squat: 300, bench: 225, press: 135 }, startDate: '2027-01-04', ...o })
 const bench = (week: number, weight: number, reps: (number | null)[]) => did('U1', week, weight, reps)
@@ -380,9 +380,4 @@ describe('Leaving', () => {
     expect([await a.profile.count(), await a.cloud.count()]).toEqual([1, 0])
     expect((await w.s.env.DB.prepare("SELECT count(*) AS n FROM users WHERE email = 'sam@example.com'").first<{ n: number }>())!.n).toBe(0)
   })
-})
-
-it('finds the invite in a link, a message around it or the code alone', () => {
-  for (const t of ['https://x.github.io/steel-factory/#/join/AB2CD3EF4G', 'Join me: https://x.github.io/steel-factory/#/join/AB2CD3EF4G !', 'ab2cd3ef4g', ' AB2CD 3EF4G ']) expect(inviteIn(t)).toBe('AB2CD3EF4G')
-  expect(inviteIn('  ')).toBe('')
 })

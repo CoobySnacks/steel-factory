@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, CircleCheck, CloudOff, Copy, RefreshCw } from 'lucide-react'
 import { db } from '../db/db'
-import { askCode, checkCode, explain, finishSignIn, invite, leave, online, otherEmail, ownerCall, removeAccount, saveNow, useCloud, useSaving, waiting } from '../db/cloud'
+import { askCode, checkCode, explain, finishSignIn, leave, online, otherEmail, ownerCall, removeAccount, saveNow, useCloud, useSaving, waiting } from '../db/cloud'
 import { ApiError, belongsToOther, unsaved } from '../db/sync'
 import { Confirm, Labeled, shareText, useToast } from '../ui/kit'
 import { Mark } from '../ui/art'
@@ -19,30 +19,20 @@ export function SignIn({ known, hasLog }: { known?: string; hasLog: boolean }) {
   const [email, setEmail] = useState(pending ?? known ?? '')
   const [sent, setSent] = useState(!!pending)
   const [code, setCode] = useState('')
-  const [card, setCard] = useState(invite.get())
-  const [askCard, setAskCard] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [held, setHeld] = useState<Awaited<ReturnType<typeof checkCode>> | null>(null)
   const [combine, setCombine] = useState<Awaited<ReturnType<typeof checkCode>> | null>(null)
-  // An invite link tapped while this page is open.
-  useEffect(() => {
-    const f = () => { if (invite.get() && invite.get() !== card) { setCard(invite.get()); setAskCard(false); setError(null) } }
-    addEventListener('hashchange', f)
-    return () => removeEventListener('hashchange', f)
-  }, [card])
   const attempt = async (fn: () => Promise<void>) => {
     setBusy(true); setError(null)
-    try { await fn() } catch (e) {
-      if (e instanceof ApiError && e.code === 'invite') { setAskCard(true); setSent(false) }
-      setError(explain(e))
-    } finally { setBusy(false) }
+    try { await fn() } catch (e) { setError(explain(e)) } finally { setBusy(false) }
   }
   const send = () => attempt(async () => {
     if (await belongsToOther(db, email)) throw new ApiError('other')
-    if (askCard && card.trim()) invite.set(card)
-    await askCode(email.trim())
-    waiting.set(email.trim()); setCode(''); setHeld(null); setSent(true)
+    const open = () => { waiting.set(email.trim()); setCode(''); setHeld(null); setSent(true) }
+    // "Wait a minute" means a code is already in their mailbox, so they need the box for it.
+    try { await askCode(email.trim()) } catch (e) { if (e instanceof ApiError && e.code === 'wait' && !sent) open(); throw e }
+    open()
   })
   const check = (c: string) => attempt(async () => {
     if (held) return setCombine(held) // the code is used up, but it already said who this is
@@ -70,12 +60,9 @@ export function SignIn({ known, hasLog }: { known?: string; hasLog: boolean }) {
     </form>
   ) : (
     <form onSubmit={e => { e.preventDefault(); if (!busy) void send() }}>
-      <Labeled label="Email" hint="You get a code by email. There is no password."><input className="field" type="email" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={200} value={email} onChange={e => setEmail(e.target.value)} /></Labeled>
-      {askCard && error && <div className="mb-3"><Wrong>{error}</Wrong></div>}
-      {askCard && <Labeled label="Invite link" hint="It does not come by email. Ask the person who told you about the app, then tap their invite link or paste it here."><input className="field" aria-label="Invite link" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={500} value={card} onChange={e => setCard(e.target.value)} /></Labeled>}
-      <button className="btn btn-hot w-full" disabled={busy || !email.trim() || (askCard && !card.trim())}>{busy ? 'Sending…' : 'Email me a code'}</button>
-      {!askCard && error && <Wrong>{error}</Wrong>}
-      {!askCard && !known && !hasLog && !card && <p className="mt-4 text-dim">New people need an invite link from a friend who has the app.</p>}
+      <Labeled label="Email" hint="Use the same email every time. There is no password."><input className="field" type="email" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={200} value={email} onChange={e => setEmail(e.target.value)} /></Labeled>
+      <button className="btn btn-hot w-full" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Email me a code'}</button>
+      {error && <Wrong>{error}</Wrong>}
     </form>
   )
 }
@@ -87,7 +74,7 @@ export function Welcome({ known }: { known?: string }) {
       <Mark size={132} />
       <h1 className="big mt-5 text-[4.6rem] uppercase">The Steel Factory</h1>
       <p className="big mb-6 mt-3 text-2xl uppercase text-amber">Where iron turns muscle into steel.</p>
-      <p className="mb-5 text-lg">{known ? 'Sign in again to open your log.' : 'New here or coming back, start with your email. Your log is saved online, so a lost phone or a cleared browser loses nothing.'}</p>
+      <p className="mb-5 text-lg">{known ? 'Sign in again to open your log.' : 'Enter your email. We send you a six-digit code. Type it in and you are in.'}</p>
       <SignIn known={known} hasLog={false} />
       {isIOS() && !standalone() && <p className="card mt-5 text-dim">Want it as an app? After signing in here, tap Share, then Add to Home Screen. Open it from there and sign in with the same email. Your log comes with you.</p>}
     </main>
@@ -136,21 +123,18 @@ export function SaveStatus() {
 function Owner({ me }: { me: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof ownerCall>> | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [ask, setAsk] = useState<'invite' | { id: number; email: string } | null>(null)
+  const [ask, setAsk] = useState<{ id: number; email: string } | null>(null)
   const [toast, toastNode] = useToast()
   const call = async (body?: object) => { setError(null); try { setData(await ownerCall(body)) } catch (e) { setError(explain(e)) } }
   useEffect(() => { void call() }, [])
-  const link = data && `${location.origin}${location.pathname}#/join/${data.invite}`
+  const link = `${location.origin}${location.pathname}`
   return (
     <section className="card mb-4">
-      <h2 className="section mb-2">Invite people</h2>
+      <h2 className="section mb-2">Share the app</h2>
       {error && <Wrong>{error}</Wrong>}
-      {data && link && <>
-        <p className="mb-3 text-dim">Send this link, not the plain address of the app: only people with it can make an account. Invite code: <strong className="text-text">{data.invite}</strong></p>
-        <div className="grid gap-2">
-          <button className="btn btn-hot" onClick={async () => { const r = await shareText(link); toast(r === 'copied' ? 'Link copied' : r === 'shared' ? 'Link shared' : 'Could not copy') }}><Copy size={18} /> Copy the invite link</button>
-          <button className="btn" onClick={() => setAsk('invite')}>Make a new link</button>
-        </div>
+      <p className="mb-3 text-dim">Send friends this link. They enter their email, type in the code they get, and they are in.</p>
+      <button className="btn btn-hot w-full" onClick={async () => { const r = await shareText(link); toast(r === 'copied' ? 'Link copied' : r === 'shared' ? 'Link shared' : 'Could not copy') }}><Copy size={18} /> Copy the link</button>
+      {data && <>
         <h3 className="mb-1 mt-5 font-medium">{data.people.length} {data.people.length === 1 ? 'person' : 'people'}</h3>
         <div className="divide">
           {data.people.map(p => (
@@ -161,8 +145,7 @@ function Owner({ me }: { me: string }) {
           ))}
         </div>
       </>}
-      {ask === 'invite' && <Confirm title="Make a new link?" yes="Make a new link" onClose={() => setAsk(null)} onYes={() => { setAsk(null); void call({ action: 'new-invite' }) }} body="The old link stops working. People who already joined keep their accounts." />}
-      {ask && ask !== 'invite' && <Confirm title={`Remove ${ask.email}?`} danger yes="Remove them" onClose={() => setAsk(null)} onYes={() => { const { id } = ask; setAsk(null); void call({ action: 'remove', id }) }} body="This deletes their account and their online log. What is on their phone stays there. The invite link changes too, so they can’t come back with the old one. It can’t be undone." />}
+      {ask && <Confirm title={`Remove ${ask.email}?`} danger yes="Remove them" onClose={() => setAsk(null)} onYes={() => { const { id } = ask; setAsk(null); void call({ action: 'remove', id }) }} body="This deletes their account and their online log. What is on their phone stays there. They can’t sign up again with this email. It can’t be undone." />}
       {toastNode}
     </section>
   )

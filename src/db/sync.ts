@@ -192,9 +192,6 @@ async function merge(d: SteelDB, token: string, api: Api, now: () => number) {
   })
 }
 
-/** The invite code in whatever someone pasted: the whole link, a message around it, or the code alone. */
-export const inviteIn = (text: string) => (/join\/([\w-]+)/i.exec(text)?.[1] ?? text).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20)
-
 export const unsaved = async (d: SteelDB) => (await d.shadow.toArray()).filter(s => s.dirty).length
 
 /** Sends what changed here, takes in what changed elsewhere, until both are the same. */

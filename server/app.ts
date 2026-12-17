@@ -15,7 +15,7 @@ export interface Env {
   DB: Database
   /** Secret that codes are hashed with. */
   PEPPER: string
-  /** The person who hands out invites. */
+  /** The person who sees who has an account and can remove someone. */
   OWNER_EMAIL: string
   /** Comma-separated addresses of the app. */
   ORIGINS: string
@@ -23,7 +23,7 @@ export interface Env {
 export type Mailer = (to: string, code: string) => Promise<void>
 
 const MIN = 60_000, DAY = 86_400_000
-export const LIMITS = { codeLife: 15 * MIN, tries: 5, triesInAll: 15, between: MIN, perPair: 10, perEmail: 20, perAddress: 30, perDay: 150, newPerDay: 30, guessesPerAddress: 60, tokenLife: 400 * DAY, rows: 200, pull: 25, body: 1_500_000, value: 400_000, devices: 10 }
+export const LIMITS = { codeLife: 15 * MIN, tries: 5, triesInAll: 15, between: MIN, perPair: 10, perEmail: 20, perNewEmail: 5, perAddress: 30, perDay: 150, newPerDay: 60, newPerAddress: 20, guessesPerAddress: 60, tokenLife: 400 * DAY, rows: 200, pull: 25, body: 1_500_000, value: 400_000, perPerson: 10_000_000, devices: 10 }
 
 class Refuse extends Error { constructor(public status: number, public code: string) { super(code) } }
 
@@ -43,8 +43,6 @@ function random(n: number, letters: string): string {
 }
 const newCode = () => random(6, '0123456789')
 const newToken = () => random(43, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789')
-/** No letters or digits that look alike. */
-const newInvite = () => random(10, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789')
 
 /** One home or phone has billions of IPv6 addresses, so those count by their network (the first four groups). */
 export function network(ip: string): string {
@@ -60,7 +58,6 @@ const cleanEmail = (v: unknown) => {
   if (e.length > 200 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e)) throw new Refuse(400, 'email')
   return e
 }
-const cleanInvite = (v: unknown) => (typeof v === 'string' ? v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20) : '')
 
 /** k = table and id, j = the record as JSON text (null = deleted), t = when the phone changed it, b = the version it changed. */
 interface Row { k: string; j: string | null; t: number; b?: number }
@@ -116,30 +113,24 @@ async function count(key: string, limit: number, env: Env, now: number) {
 const uncount = (keys: string[], env: Env) => env.DB.batch(keys.map(k => env.DB.prepare('UPDATE hits SET n = n - 1 WHERE key = ?1 AND n > 0').bind(k)))
 const print = async (env: Env, s: string) => (await hmac(env.PEPPER, s)).slice(0, 24)
 
-/** The current invite. Made the first time it is needed. */
-async function inviteCode(env: Env): Promise<string> {
-  await env.DB.prepare("INSERT INTO config (key, value) VALUES ('invite', ?1) ON CONFLICT(key) DO NOTHING").bind(newInvite()).run()
-  return (await env.DB.prepare("SELECT value FROM config WHERE key = 'invite'").first<{ value: string }>())!.value
-}
-
-/** known = has an account. new = has the invite. */
-async function mayJoin(email: string, invite: unknown, env: Env): Promise<'known' | 'new' | null> {
-  if (isOwner(email, env) || (await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first())) return 'known'
-  const given = cleanInvite(invite)
-  return given && same(given, await inviteCode(env)) ? 'new' : null
+/** Someone the owner removed stays out. Only a fingerprint of their email is kept. */
+const outKey = async (email: string, env: Env) => `out:${await print(env, email)}`
+async function notRemoved(email: string, env: Env) {
+  if (!isOwner(email, env) && (await env.DB.prepare('SELECT 1 AS yes FROM config WHERE key = ?1').bind(await outKey(email, env)).first())) throw new Refuse(403, 'removed')
 }
 
 async function sendCode(body: Record<string, unknown>, env: Env, mail: Mailer, now: number, address: string) {
   const email = cleanEmail(body.email)
   // The address is stored only as a fingerprint.
   await count(`ip:${await print(env, address)}`, LIMITS.perAddress, env, now)
-  const who = await mayJoin(email, body.invite, env)
-  if (!who) throw new Refuse(403, 'invite')
+  await notRemoved(email, env)
+  const boss = isOwner(email, env)
+  const known = boss || !!(await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first())
   const last = await env.DB.prepare('SELECT sent FROM codes WHERE email = ?1').bind(email).first<{ sent: number }>()
   if (last && now - last.sent < LIMITS.between) throw new Refuse(429, 'wait')
   // Per email and network first, so a stranger can't use up someone else's tries. New emails have a
   // small pool of their own, so people with an account can always get in.
-  const counted: [string, number][] = [[`pair:${await print(env, `${address} ${email}`)}`, LIMITS.perPair], [`mail:${await print(env, email)}`, LIMITS.perEmail], who === 'new' ? ['mail-new', LIMITS.newPerDay] : ['mail', LIMITS.perDay]]
+  const counted: [string, number][] = [[`pair:${await print(env, `${address} ${email}`)}`, LIMITS.perPair], [`mail:${await print(env, email)}`, known ? LIMITS.perEmail : LIMITS.perNewEmail], ...(boss ? [] : known ? [['mail', LIMITS.perDay]] : [[`new:${await print(env, address)}`, LIMITS.newPerAddress], ['mail-new', LIMITS.newPerDay]]) as [string, number][]]
   for (const [key, limit] of counted) await count(key, limit, env, now)
   const code = newCode()
   await env.DB.batch([
@@ -169,7 +160,7 @@ async function verify(body: Record<string, unknown>, env: Env, now: number, addr
   const row = await env.DB.prepare('UPDATE codes SET tries = tries + 1 WHERE email = ?1 AND expires > ?2 AND tries < ?3 RETURNING hash').bind(email, now, LIMITS.triesInAll).first<{ hash: string }>()
   if (!row) throw new Refuse(400, 'expired')
   if (!same(row.hash, await hmac(env.PEPPER, `${email}:${code}`))) throw new Refuse(400, 'code')
-  if (!(await mayJoin(email, body.invite, env))) throw new Refuse(403, 'invite')
+  await notRemoved(email, env)
   // A code works once, even if it arrives twice at the same moment.
   const used = await env.DB.prepare('DELETE FROM codes WHERE email = ?1 AND hash = ?2 RETURNING email').bind(email, row.hash).first()
   if (!used) throw new Refuse(400, 'expired')
@@ -221,6 +212,9 @@ async function sync(body: Record<string, unknown>, user: User, env: Env, now: nu
   const since = Number(revText)
 
   const db = env.DB, pushing = clean.length > 0
+  // Far more than a year of training. Keeps one account from filling the database for everyone.
+  const adding = clean.reduce((n, r) => n + (r.j?.length ?? 0), 0)
+  if (adding && adding + (await db.prepare('SELECT coalesce(sum(length(key) + length(json)), 0) AS n FROM entries WHERE user_id = ?1').bind(user.id).first<{ n: number }>())!.n > LIMITS.perPerson) throw new Refuse(413, 'size')
   const read = after == null
     ? db.prepare('SELECT key, json, changed, rev FROM entries WHERE user_id = ?1 AND rev > ?2 AND rev < ?3 ORDER BY rev, key LIMIT ?4')
     : db.prepare('SELECT key, json, changed, rev FROM entries WHERE user_id = ?1 AND (rev > ?2 OR (rev = ?2 AND key > ?5)) AND rev < ?3 ORDER BY rev, key LIMIT ?4')
@@ -258,10 +252,12 @@ const removeUser = (id: number, env: Env) => env.DB.batch([
 /** The owner sees who has an account and when they were last here. Never what they logged. */
 async function owner(body: Record<string, unknown>, user: User, env: Env) {
   if (!isOwner(user.email, env)) throw new Refuse(403, 'owner')
-  // Someone who was removed can't come back with the link they still have.
-  if (body.action === 'remove' && Number.isInteger(body.id) && body.id !== user.id) await removeUser(body.id as number, env)
-  else if (body.action === 'remove') throw new Refuse(400, 'id')
-  if (body.action === 'new-invite' || body.action === 'remove') await env.DB.prepare("INSERT INTO config (key, value) VALUES ('invite', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1").bind(newInvite()).run()
+  if (body.action === 'remove') {
+    if (!Number.isInteger(body.id) || body.id === user.id) throw new Refuse(400, 'id')
+    const gone = await env.DB.prepare('SELECT email FROM users WHERE id = ?1').bind(body.id).first<{ email: string }>()
+    if (gone) await env.DB.prepare("INSERT INTO config (key, value) VALUES (?1, '1') ON CONFLICT(key) DO NOTHING").bind(await outKey(gone.email, env)).run()
+    await removeUser(body.id as number, env)
+  }
   const people = await env.DB.prepare('SELECT id, email, created, seen FROM users ORDER BY created').all<{ id: number; email: string; created: number; seen: number }>()
-  return { invite: await inviteCode(env), people: people.results }
+  return { people: people.results }
 }

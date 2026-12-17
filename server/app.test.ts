@@ -3,25 +3,17 @@ import { LIMITS, network } from './app'
 import { testService } from './testdb'
 
 describe('Signing in', () => {
-  it('needs the invite for a new email, and not for a known one', async () => {
+  it('lets anyone in with just an email and the code, then and later', async () => {
     const s = testService()
-    expect(await s.call('/code', { email: 'sam@example.com' })).toMatchObject({ status: 403, body: { error: 'invite' } })
-    expect(await s.call('/code', { email: 'sam@example.com', invite: 'WRONG' })).toMatchObject({ status: 403 })
-    expect(s.mailbox).toHaveLength(0)
-    const invite = await s.invite()
-    const token = await s.signIn('Sam@Example.com ', invite.toLowerCase())
-    expect(token).toMatch(/^[A-Za-z0-9]{43}$/)
+    expect(await s.signIn('Sam@Example.com ')).toMatch(/^[A-Za-z0-9]{43}$/)
     await s.signIn('sam@example.com')
+    const people = (await s.call('/owner', {}, { token: await s.signIn('owner@example.com') })).body.people
+    expect(people.map((p: any) => p.email)).toEqual(['sam@example.com', 'owner@example.com'])
   })
-  it('closes the door when the invite is replaced, without touching anyone inside', async () => {
-    const s = testService(), old = await s.invite()
-    await s.signIn('sam@example.com', old)
-    const t = await s.signIn('owner@example.com')
-    const fresh = (await s.call('/owner', { action: 'new-invite' }, { token: t })).body.invite
-    expect(fresh).not.toBe(old)
-    expect((await s.call('/code', { email: 'kim@example.com', invite: old })).status).toBe(403)
-    await s.signIn('sam@example.com')
-    await s.signIn('kim@example.com', fresh)
+  it('still lets someone in whose phone has the old version with an invite', async () => {
+    const s = testService()
+    expect((await s.call('/code', { email: 'sam@example.com', invite: 'ANYTHING' })).status).toBe(200)
+    expect((await s.call('/verify', { email: 'sam@example.com', invite: '', code: s.mailbox[0].code })).status).toBe(200)
   })
   it('accepts a code once, for 15 minutes, with five tries', async () => {
     const s = testService()
@@ -66,9 +58,9 @@ describe('Signing in', () => {
     for (let i = 0; i < LIMITS.triesInAll; i++) await s.call('/verify', { email: 'owner@example.com', code: wrong }, { ip: `6.6.6.${i}` })
     expect((await s.call('/verify', { email: 'owner@example.com', code })).body.error).toBe('expired')
   })
-  it('keeps room for people with an account when a leaked invite is abused', async () => {
-    const s = testService(), invite = await s.invite()
-    const ask = (i: number) => s.call('/code', { email: `x${i}@example.com`, invite }, { ip: `5.5.5.${i}` })
+  it('keeps room for people with an account when strangers ask for many codes', async () => {
+    const s = testService()
+    const ask = (i: number) => s.call('/code', { email: `x${i}@example.com` }, { ip: `5.5.5.${i}` })
     for (let i = 0; i < LIMITS.newPerDay; i++) expect((await ask(i)).status).toBe(200)
     expect((await ask(99)).body.error).toBe('limit')
     expect((await s.call('/code', { email: 'owner@example.com' })).status).toBe(200)
@@ -76,13 +68,26 @@ describe('Signing in', () => {
   it('counts IPv6 by network', async () => {
     expect([network('1.2.3.4'), network('2001:0db8:0:1::5'), network('2001:db8:0:1:ffff:1:2:3'), network('::1')]).toEqual(['1.2.3.4', '2001:db8:0:1', '2001:db8:0:1', '0:0:0:0'])
     const s = testService()
-    for (let i = 0; i < LIMITS.perAddress; i++) await s.call('/code', { email: 'x@example.com', invite: 'A' }, { ip: `2001:db8:1:2::${i}` })
-    expect((await s.call('/code', { email: 'x@example.com', invite: 'A' }, { ip: '2001:db8:1:2:9::' })).status).toBe(429)
+    for (let i = 0; i < LIMITS.perAddress; i++) await s.call('/code', { email: 'x@example.com' }, { ip: `2001:db8:1:2::${i}` })
+    expect((await s.call('/code', { email: 'x@example.com' }, { ip: '2001:db8:1:2:9::' })).status).toBe(429)
   })
-  it('stops one address from guessing invites', async () => {
+  it('lets the owner in when the daily codes are gone, and spares people who never asked', async () => {
     const s = testService()
-    for (let i = 0; i < LIMITS.perAddress; i++) expect((await s.call('/code', { email: `x${i}@example.com`, invite: 'A' })).status).toBe(403)
-    expect((await s.call('/code', { email: 'y@example.com', invite: 'A' })).status).toBe(429)
+    await s.signIn('sam@example.com')
+    await s.env.DB.prepare("INSERT INTO hits (key, n, day) VALUES ('mail', ?1, ?2) ON CONFLICT(key) DO UPDATE SET n = ?1").bind(LIMITS.perDay, Math.floor(s.state.now / 86_400_000)).run()
+    s.state.now += 61_000
+    expect((await s.call('/code', { email: 'sam@example.com' })).body.error).toBe('limit')
+    expect((await s.call('/code', { email: 'owner@example.com' })).status).toBe(200)
+    for (let i = 0; i < LIMITS.perNewEmail; i++) { s.state.now += 61_000; expect((await s.call('/code', { email: 'victim@example.com' }, { ip: `3.3.3.${i}` })).status).toBe(200) }
+    s.state.now += 61_000
+    expect((await s.call('/code', { email: 'victim@example.com' }, { ip: '3.3.4.1' })).body.error).toBe('limit')
+  })
+  it('does not let one network use up the codes for new people', async () => {
+    const s = testService()
+    for (let i = 0; i < LIMITS.newPerAddress; i++) expect((await s.call('/code', { email: `x${i}@example.com` })).status).toBe(200)
+    expect((await s.call('/code', { email: 'y@example.com' })).body.error).toBe('limit')
+    expect((await s.call('/code', { email: 'y@example.com' }, { ip: '2.2.2.2' })).status).toBe(200)
+    expect((await s.call('/code', { email: 'owner@example.com' })).status).toBe(200)
   })
   it('lets someone try again at once when the mail did not go out', async () => {
     const s = testService()
@@ -120,17 +125,23 @@ describe('Who may do what', () => {
     expect((await s.call('/sync', 'not json')).status).toBe(400)
   })
   it('keeps the people list to the owner, and lets the owner remove someone', async () => {
-    const s = testService(), invite = await s.invite()
-    const sam = await s.signIn('sam@example.com', invite), boss = await s.signIn('owner@example.com')
+    const s = testService()
+    const boss = await s.signIn('owner@example.com'), sam = await s.signIn('sam@example.com')
     expect((await s.call('/owner', {}, { token: sam })).status).toBe(403)
     await s.call('/sync', { since: '0', rows: [{ k: 'weighins:2027-01-01', j: '{"weight":1}', t: 1 }] }, { token: sam })
     const list = (await s.call('/owner', {}, { token: boss })).body.people
     expect(list.map((p: any) => p.email)).toEqual(['owner@example.com', 'sam@example.com'])
     expect(JSON.stringify(list)).not.toContain('weight')
     expect((await s.call('/owner', { action: 'remove', id: list[0].id }, { token: boss })).status).toBe(400)
+    s.state.now += 61_000
+    await s.call('/code', { email: 'sam@example.com' })
+    const { code } = s.mailbox[s.mailbox.length - 1]
     const after = (await s.call('/owner', { action: 'remove', id: list[1].id }, { token: boss })).body
-    expect(after.invite).not.toBe(invite)
-    expect((await s.call('/code', { email: 'sam@example.com', invite })).status).toBe(403) // can't come back with the old link
+    expect(after.people.map((p: any) => p.email)).toEqual(['owner@example.com'])
+    expect((await s.call('/verify', { email: 'sam@example.com', code })).status).toBe(400)
+    expect((await s.call('/code', { email: 'SAM@example.com' })).body.error).toBe('removed') // stays out
+    expect(JSON.stringify(await s.env.DB.prepare('SELECT * FROM config').all())).not.toContain('sam@')
+    await s.signIn('kim@example.com')
     expect((await s.call('/sync', {}, { token: sam })).status).toBe(401)
     expect((await s.env.DB.prepare('SELECT count(*) AS n FROM entries').first<{ n: number }>())!.n).toBe(0)
   })
@@ -154,14 +165,14 @@ describe('Who may do what', () => {
 
 describe('Saving', () => {
   const setup = async () => {
-    const s = testService(), invite = await s.invite()
-    const token = await s.signIn('sam@example.com', invite)
+    const s = testService()
+    const token = await s.signIn('sam@example.com')
     const text = (v: unknown) => (v === null ? null : JSON.stringify(v))
     const sync = async (since: string, rows: { k: string; v: unknown; t: number; b?: number }[] = [], t = token) => {
       const { body } = await s.call('/sync', { since, rows: rows.map(r => ({ k: r.k, j: text(r.v), t: r.t, b: r.b })) }, { token: t })
       return { ...body, rows: body.rows.map((r: any) => ({ k: r.k, v: r.j === null ? null : JSON.parse(r.j), t: r.t })) }
     }
-    return { s, invite, token, sync }
+    return { s, token, sync }
   }
   it('gives one phone what the other saved, once', async () => {
     const { s, sync } = await setup()
@@ -191,8 +202,8 @@ describe('Saving', () => {
     expect(seen).toHaveLength(450)
   })
   it('never mixes up two people', async () => {
-    const { s, invite, sync } = await setup()
-    const kim = await s.signIn('kim@example.com', invite)
+    const { s, sync } = await setup()
+    const kim = await s.signIn('kim@example.com')
     await sync('0', [{ k: 'profile:1', v: 'sam', t: 1 }])
     expect((await sync('0', [{ k: 'profile:1', v: 'kim', t: 1 }], kim)).rows.map((r: any) => r.v)).toEqual(['kim'])
     expect((await sync('0')).rows.map((r: any) => r.v)).toEqual(['sam'])
@@ -205,6 +216,18 @@ describe('Saving', () => {
     expect(t).toBeLessThan(s.state.now)
     await sync('0', [{ k: 'a:1', v: 'now', t: s.state.now, b: t }])
     expect((await sync('0')).rows[0].v).toBe('now')
+  })
+  it('stops one account from filling the database, and still lets it delete', async () => {
+    const { s, token, sync } = await setup()
+    const row = (i: number) => ({ k: `a:${i}`, j: `"${'x'.repeat(390_000)}"`, t: 1 })
+    const save = async (rows: unknown) => (await s.call('/sync', { since: '0', rows }, { token })).status
+    let n = 0
+    while (n < 60 && (await save([row(n), row(n + 1), row(n + 2)])) === 200) n += 3
+    expect(n * 390_000).toBeGreaterThan(LIMITS.perPerson - 1_500_000)
+    expect(n * 390_000).toBeLessThanOrEqual(LIMITS.perPerson)
+    expect(await save([{ k: 'a:0', j: null, t: 2, b: 1 }])).toBe(200)
+    const kim = await s.signIn('kim@example.com')
+    expect((await sync('0', [{ k: 'a:1', v: 1, t: 1 }], kim)).rows).toHaveLength(1)
   })
   it('refuses rubbish', async () => {
     const { s, token } = await setup()

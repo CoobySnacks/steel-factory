@@ -19,7 +19,7 @@ The app always works from the phone, also without a connection. When online savi
 | `src/engine` | The rules that decide every weight, run and food suggestion, with tests beside them. |
 | `src/pages` | The screens. |
 | `src/db` | Saving to the phone, syncing with the online copy, backup and restore. |
-| `server` | The online saving service: sign-in, invites and the database. |
+| `server` | The online saving service: sign-in and the database. |
 
 ## Commands
 
