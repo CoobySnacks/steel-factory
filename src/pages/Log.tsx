@@ -18,6 +18,8 @@ import { Confirm, Heat, NumberField, Segmented, Sheet, TimeField } from '../ui/k
 import { go } from '../ui/router'
 import { repRange, rirText, SAFETY_NOTE, setsText, stackNote, targetText, unitName, weightText } from '../ui/format'
 import { armSound, IntervalTimer, RestBar, useWakeLock, type Rest } from '../ui/timer'
+import { HowTo } from '../ui/HowTo'
+import { HOWTO } from '../data/howto'
 import { RunGuide } from './Overview'
 
 /** The next unchecked set. Pairs alternate: A set 1, B set 1, A set 2… */
@@ -210,10 +212,10 @@ function ExerciseCard({ entry, session, active, onRest, onTimer, showWarm }: { e
     <div className="card" id={`ex-${entry.slotId}`}>
       {ex.safety && <p className="mb-2 font-medium text-amber">{SAFETY_NOTE}</p>}
       <h2 className="section !text-[1.7rem]">{ex.name}{entry.scheme.main && <Star size={18} className="ml-1.5 inline fill-hot text-hot" aria-label="Main lift" />}</h2>
+      <HowTo id={ex.id} />
       <p className="mt-1 text-lg"><strong className={ramping ? 'uppercase text-amber' : ''}>{targetText(ex, entry.scheme, entry.target)}</strong> <span className="text-dim">· {setsText(entry.scheme, ex)}{rirText(entry.scheme) ? ` · ${rirText(entry.scheme)}` : ''}</span></p>
       <p className="text-dim">{entry.why}</p>
       {entry.stack && entry.move !== 'stack' && <p className="text-blue">{stackNote(entry.stack)}</p>}
-      {ex.cue && <p className="text-dim">{ex.cue}</p>}
       <dl className="my-3 grid grid-cols-2 gap-3 text-sm">
         <div><dt className="text-dim">Last time</dt><dd className="font-medium">{last ? `${ex.sprint ? '' : `${weightText(ex, doneSets(last.sets)[0].weight)} × `}${doneSets(last.sets).map(x => x.reps).join(', ')}${ex.sprint ? ' rounds' : ''}` : 'First time'}</dd></div>
         {max && entry.scheme.unit === 'reps' && <div><dt className="text-dim">{max.entered ? 'Your max at setup' : 'Estimated max'}{ex.load === 'added' ? ', with body weight' : ''}</dt><dd className="font-medium">{Math.round(max.value)} lb</dd></div>}
@@ -243,7 +245,7 @@ function ExerciseCard({ entry, session, active, onRest, onTimer, showWarm }: { e
           <div className="grid gap-2">
             {options.filter(o => o !== own).map(o => {
               const to = build(o), e = exercise(to.exerciseId), ok = hasGear(e, s.settings.equipment)
-              return <button key={o} className="btn !justify-between !py-3 text-left" onClick={() => swap(o)}><span>{e.name}{!ok && <span className="block text-sm font-normal text-dim">Not on your gym list</span>}</span><span className="shrink-0 text-amber">{targetText(e, to.scheme, to.target)}</span></button>
+              return <button key={o} className="btn !justify-between !py-3 text-left" onClick={() => swap(o)}><span>{e.name}<span className="block text-sm font-normal text-dim">{HOWTO[e.id].use}</span>{!ok && <span className="block text-sm font-normal text-dim">Not on your gym list</span>}</span><span className="shrink-0 text-amber">{targetText(e, to.scheme, to.target)}</span></button>
             })}
           </div>
         </Sheet>

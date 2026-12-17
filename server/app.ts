@@ -23,7 +23,7 @@ export interface Env {
 export type Mailer = (to: string, code: string) => Promise<void>
 
 const MIN = 60_000, DAY = 86_400_000
-export const LIMITS = { codeLife: 15 * MIN, tries: 5, triesInAll: 15, between: MIN, perPair: 10, perEmail: 20, perNewEmail: 5, perAddress: 30, perDay: 150, newPerDay: 60, newPerAddress: 20, guessesPerAddress: 60, tokenLife: 400 * DAY, rows: 200, pull: 25, body: 1_500_000, value: 400_000, perPerson: 10_000_000, devices: 10 }
+export const LIMITS = { codeLife: 15 * MIN, tries: 5, triesInAll: 15, between: MIN, perPair: 10, perEmail: 20, perNewEmail: 5, perAddress: 60, perDay: 150, newPerDay: 60, newPerAddress: 20, guessesPerAddress: 60, tokenLife: 400 * DAY, rows: 200, pull: 25, body: 1_500_000, value: 400_000, perPerson: 10_000_000, devices: 10 }
 
 class Refuse extends Error { constructor(public status: number, public code: string) { super(code) } }
 

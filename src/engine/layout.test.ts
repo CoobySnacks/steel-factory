@@ -1,3 +1,5 @@
+import { HOWTO } from '../data/howto'
+import { EXERCISES } from '../data/exercises'
 import { describe, expect, it } from 'vitest'
 import type { DayKind, Session, Settings } from '../types'
 import { SLOTS } from '../data/sessions'
@@ -168,5 +170,19 @@ describe('Legs before a run', () => {
     expect(legsBeforeRun('A', slotDate('U1', 9), ctx())).toBeNull()
     expect(legsBeforeRun('B', slotDate('L1', 9), ctx())).toBeNull()
     expect(legsBeforeRun('B', slotDate('U1', 51), ctx())).toBeNull()
+  })
+})
+
+describe('How to do it', () => {
+  it('covers every exercise, short enough for a phone', () => {
+    expect(Object.keys(HOWTO).sort()).toEqual(Object.keys(EXERCISES).sort())
+    for (const [id, x] of Object.entries(HOWTO)) {
+      expect(x.use.length, id).toBeLessThan(90)
+      expect(x.what.length, id).toBeLessThan(110)
+      expect(x.steps.length, id).toBeGreaterThanOrEqual(2)
+      expect(x.steps.length, id).toBeLessThanOrEqual(4)
+      for (const t of [x.what, ...x.steps]) expect(t, id).toMatch(/^[A-Z].*\.$/)
+      if (EXERCISES[id].per) expect(x.steps.join(' '), id).toMatch(/other/)
+    }
   })
 })

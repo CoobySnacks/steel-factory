@@ -10,6 +10,7 @@ import { platesText, warmUps } from '../engine/plates'
 import { legsBeforeRun, mphText, runOn, runScale, scaleRun, speeds, timeText } from '../engine/runs'
 import { startSession } from '../db/db'
 import { useStore, type Store } from '../db/store'
+import { HowTo } from '../ui/HowTo'
 import { go } from '../ui/router'
 import { FIND, phaseName, rirText, SAFETY_NOTE, setsText, stackNote, weightParts, weightText } from '../ui/format'
 import { armSound } from '../ui/timer'
@@ -104,6 +105,7 @@ export function Overview({ id }: { id: ISODate }) {
                   <div key={i.slot.id + i.exerciseId} className={i.missingGear ? 'opacity-70' : ''}>
                     {ex.safety && <p className="mb-1.5 font-medium text-amber">{SAFETY_NOTE}</p>}
                     <h2 className="section border-b border-seam pb-2">{ex.name}{main && <span className="text-hot"> ★</span>}</h2>
+                    <HowTo id={i.exerciseId} />
                     <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-3">
                       <div className={`big uppercase ${ramping ? 'text-4xl text-amber' : 'text-5xl'}`}>{w}{unit && <span className="ml-1.5 font-sans text-base font-medium normal-case text-dim">{unit}</span>}</div>
                       <div className="ml-auto text-right"><div className="text-lg font-semibold">{setsText(i.scheme, ex)}</div>{rirText(i.scheme) && <div className="text-sm text-dim">{rirText(i.scheme)}</div>}</div>
@@ -119,7 +121,6 @@ export function Overview({ id }: { id: ISODate }) {
                     {ex.barbell && i.weight != null && <p className="mt-1 text-sm text-dim">Plates: {platesText(i.weight)}</p>}
                     {warm && <p className="mt-1 text-sm text-dim">Warm up: {warm.map(x => `${x.weight} × ${x.reps}`).join(', ')}</p>}
                     {i.scheme.unit !== 'rounds' && <p className="mt-1 text-sm text-dim">Rest {main ? timeText(REST.main) : group.length > 1 ? `${timeText(REST.pair)} between the two, ${timeText(REST.other)} after both` : timeText(REST.other)}</p>}
-                    {ex.cue && <p className="mt-1 text-sm text-dim">{ex.cue}</p>}
                   </div>
                 )
               })}
