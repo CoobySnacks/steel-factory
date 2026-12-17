@@ -25,6 +25,12 @@ export function SignIn({ known, hasLog }: { known?: string; hasLog: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const [held, setHeld] = useState<Awaited<ReturnType<typeof checkCode>> | null>(null)
   const [combine, setCombine] = useState<Awaited<ReturnType<typeof checkCode>> | null>(null)
+  // An invite link tapped while this page is open.
+  useEffect(() => {
+    const f = () => { if (invite.get() && invite.get() !== card) { setCard(invite.get()); setAskCard(false); setError(null) } }
+    addEventListener('hashchange', f)
+    return () => removeEventListener('hashchange', f)
+  }, [card])
   const attempt = async (fn: () => Promise<void>) => {
     setBusy(true); setError(null)
     try { await fn() } catch (e) {
@@ -34,7 +40,7 @@ export function SignIn({ known, hasLog }: { known?: string; hasLog: boolean }) {
   }
   const send = () => attempt(async () => {
     if (await belongsToOther(db, email)) throw new ApiError('other')
-    if (askCard) invite.set(card)
+    if (askCard && card.trim()) invite.set(card)
     await askCode(email.trim())
     waiting.set(email.trim()); setCode(''); setHeld(null); setSent(true)
   })
@@ -65,9 +71,11 @@ export function SignIn({ known, hasLog }: { known?: string; hasLog: boolean }) {
   ) : (
     <form onSubmit={e => { e.preventDefault(); if (!busy) void send() }}>
       <Labeled label="Email" hint="You get a code by email. There is no password."><input className="field" type="email" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={200} value={email} onChange={e => setEmail(e.target.value)} /></Labeled>
-      {askCard && <Labeled label="Invite code"><input className="field uppercase tracking-widest" aria-label="Invite code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} value={card} onChange={e => setCard(e.target.value)} /></Labeled>}
-      <button className="btn btn-hot w-full" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Email me a code'}</button>
-      {error && <Wrong>{error}</Wrong>}
+      {askCard && error && <div className="mb-3"><Wrong>{error}</Wrong></div>}
+      {askCard && <Labeled label="Invite link" hint="It does not come by email. Ask the person who told you about the app, then tap their invite link or paste it here."><input className="field" aria-label="Invite link" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={500} value={card} onChange={e => setCard(e.target.value)} /></Labeled>}
+      <button className="btn btn-hot w-full" disabled={busy || !email.trim() || (askCard && !card.trim())}>{busy ? 'Sending…' : 'Email me a code'}</button>
+      {!askCard && error && <Wrong>{error}</Wrong>}
+      {!askCard && !known && !hasLog && !card && <p className="mt-4 text-dim">New people need an invite link from a friend who has the app.</p>}
     </form>
   )
 }
@@ -138,7 +146,7 @@ function Owner({ me }: { me: string }) {
       <h2 className="section mb-2">Invite people</h2>
       {error && <Wrong>{error}</Wrong>}
       {data && link && <>
-        <p className="mb-3 text-dim">Only people with this link can make an account. Invite code: <strong className="text-text">{data.invite}</strong></p>
+        <p className="mb-3 text-dim">Send this link, not the plain address of the app: only people with it can make an account. Invite code: <strong className="text-text">{data.invite}</strong></p>
         <div className="grid gap-2">
           <button className="btn btn-hot" onClick={async () => { const r = await shareText(link); toast(r === 'copied' ? 'Link copied' : r === 'shared' ? 'Link shared' : 'Could not copy') }}><Copy size={18} /> Copy the invite link</button>
           <button className="btn" onClick={() => setAsk('invite')}>Make a new link</button>

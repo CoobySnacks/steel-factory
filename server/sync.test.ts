@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { db, eraseAll, makeBackup, restoreBackup, saveProfile, SteelDB } from '../src/db/db'
 import { weekOf } from '../src/engine/calendar'
-import { ApiError, belongsToOther, deleteAccount, forgetSignIn, scan, signIn, signOut, sync, unsaved, type Api } from '../src/db/sync'
+import { ApiError, belongsToOther, deleteAccount, forgetSignIn, inviteIn, scan, signIn, signOut, sync, unsaved, type Api } from '../src/db/sync'
 import { did, run, session } from '../src/engine/testkit'
 import type { Profile } from '../src/types'
 import { testService } from './testdb'
@@ -380,4 +380,9 @@ describe('Leaving', () => {
     expect([await a.profile.count(), await a.cloud.count()]).toEqual([1, 0])
     expect((await w.s.env.DB.prepare("SELECT count(*) AS n FROM users WHERE email = 'sam@example.com'").first<{ n: number }>())!.n).toBe(0)
   })
+})
+
+it('finds the invite in a link, a message around it or the code alone', () => {
+  for (const t of ['https://x.github.io/steel-factory/#/join/AB2CD3EF4G', 'Join me: https://x.github.io/steel-factory/#/join/AB2CD3EF4G !', 'ab2cd3ef4g', ' AB2CD 3EF4G ']) expect(inviteIn(t)).toBe('AB2CD3EF4G')
+  expect(inviteIn('  ')).toBe('')
 })

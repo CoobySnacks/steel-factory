@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { SERVICE } from '../data/service'
 import { db } from './db'
 import { previewing } from './preview'
-import { ApiError, deleteAccount, forgetSignIn, scan, signIn, signOut, sync, syncedTables, type Api } from './sync'
+import { ApiError, deleteAccount, forgetSignIn, inviteIn, scan, signIn, signOut, sync, syncedTables, type Api } from './sync'
 
 /** Online saving is part of this build. A preview never touches it. */
 export const online = !!SERVICE && !previewing
@@ -73,7 +73,7 @@ const keep = {
   get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } },
   set: (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch { /* private window */ } },
 }
-export const invite = { get: () => keep.get('sf-invite') ?? '', set: (v: string) => keep.set('sf-invite', v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20) || null) }
+export const invite = { get: () => keep.get('sf-invite') ?? '', set: (v: string) => keep.set('sf-invite', inviteIn(v) || null) }
 export const waiting = {
   get: () => { const [email, at] = (keep.get('sf-code-for') ?? '').split('|'); return email && Date.now() - Number(at) < 15 * 60_000 ? email : null },
   set: (email: string | null) => keep.set('sf-code-for', email && `${email}|${Date.now()}`),
@@ -106,7 +106,7 @@ export const ownerCall = async (body: object = {}): Promise<{ invite: string; pe
 const TEXT: Record<string, string> = {
   offline: 'No connection. Check your internet and try again.',
   email: 'That does not look like an email address.',
-  invite: 'This app is private. Type the invite code. It is the last part of the link you were sent.',
+  invite: 'No email was sent yet. New people need an invite link first.',
   wait: 'A code was just sent. Wait a minute before asking for another.',
   limit: 'Too many tries today. Try again tomorrow.',
   mail: 'The email could not be sent. Try again in a minute.',
